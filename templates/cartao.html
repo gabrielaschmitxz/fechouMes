@@ -228,7 +228,7 @@
             <a class="month-arrow" aria-label="Mês anterior com lançamentos" href="{{ url_cartao_lancamentos(competencia_lanc_proxima.chave[1], competencia_lanc_proxima.chave[0]) }}">{{ ui.icon('left') }}</a>
             {% endif %}
             <div class="form-group" style="flex: 1 1 auto;">
-                <select aria-label="Competência" onchange="if (this.value) window.location.href = this.value;">
+                <select aria-label="Competência" data-nav>
                     {% for grupo in lancamentos_por_competencia %}
                     <option value="{{ url_cartao_lancamentos(grupo.chave[1], grupo.chave[0]) }}" {% if grupo.chave == (ano_lancamento_exibicao, mes_lancamento_exibicao) %}selected{% endif %}>{{ meses_nomes[grupo.chave[1]] }}/{{ grupo.chave[0] }}</option>
                     {% endfor %}

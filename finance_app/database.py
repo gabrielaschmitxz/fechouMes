@@ -1,11 +1,13 @@
 import os
 import sqlite3
 import threading
+from functools import wraps
 from pathlib import Path
 from typing import Any
 
 from werkzeug.security import generate_password_hash
 from dotenv import load_dotenv
+from flask import g, has_request_context, request
 
 load_dotenv()
 
@@ -17,9 +19,10 @@ _PG_POOL_LOCK = threading.Lock()
 
 
 class CursorCompat:
-    def __init__(self, cursor: Any, postgres: bool):
+    def __init__(self, cursor: Any, postgres: bool, owner: Any = None):
         self._cursor = cursor
         self._postgres = postgres
+        self._owner = owner
 
     def _fix_placeholders(self, query: str) -> str:
         if not self._postgres:
@@ -29,12 +32,23 @@ class CursorCompat:
     def execute(self, query: str, params: Any = None):
         fixed = self._fix_placeholders(query)
         if params is None:
-            return self._cursor.execute(fixed)
-        return self._cursor.execute(fixed, params)
+            resultado = self._cursor.execute(fixed)
+        else:
+            resultado = self._cursor.execute(fixed, params)
+        self._marcar_escrita(fixed)
+        return resultado
 
     def executemany(self, query: str, seq_params: Any):
         fixed = self._fix_placeholders(query)
-        return self._cursor.executemany(fixed, seq_params)
+        resultado = self._cursor.executemany(fixed, seq_params)
+        self._marcar_escrita(fixed)
+        return resultado
+
+    def _marcar_escrita(self, query: str) -> None:
+        # rowcount 0: o comando não alterou nenhuma linha, nada a confirmar.
+        if self._owner is not None and self._cursor.rowcount != 0:
+            if not query.lstrip().lower().startswith("select"):
+                self._owner._pendente = True
 
     def fetchone(self):
         return self._cursor.fetchone()
@@ -51,30 +65,75 @@ class ConnectionCompat:
         self._conn = conn
         self._postgres = postgres
         self._from_pool = from_pool
+        self._pendente = False
 
     def cursor(self):
         if self._postgres:
             from psycopg2.extras import RealDictCursor
 
-            return CursorCompat(self._conn.cursor(cursor_factory=RealDictCursor), postgres=True)
+            return CursorCompat(self._conn.cursor(cursor_factory=RealDictCursor), postgres=True, owner=self)
         return CursorCompat(self._conn.cursor(), postgres=False)
 
     def commit(self):
+        # No Postgres cada commit é uma ida ao servidor: só vale se algo mudou.
+        if self._postgres and not self._pendente:
+            return None
+        self._pendente = False
         return self._conn.commit()
 
     def close(self):
         if self._postgres and self._from_pool:
-            pool = _get_pg_pool()
-            pool.putconn(self._conn)
+            if self._pode_reaproveitar():
+                g._pg_ociosa = self._conn
+            else:
+                _get_pg_pool().putconn(self._conn)
             return
         return self._conn.close()
+
+    def _pode_reaproveitar(self) -> bool:
+        """Leitura concluída: guarda a conexão para a próxima consulta da mesma requisição."""
+        from psycopg2.extensions import TRANSACTION_STATUS_IDLE, TRANSACTION_STATUS_INTRANS
+
+        return (
+            has_request_context()
+            and g.get("_pg_ociosa") is None
+            and not self._pendente
+            and not self._conn.closed
+            and self._conn.get_transaction_status() in (TRANSACTION_STATUS_IDLE, TRANSACTION_STATUS_INTRANS)
+        )
 
     def __getattr__(self, item: str):
         return getattr(self._conn, item)
 
 
+def liberar_conexao_requisicao(_erro=None) -> None:
+    """Devolve ao pool a conexão guardada durante a requisição."""
+    conn = g.pop("_pg_ociosa", None)
+    if conn is not None:
+        _get_pg_pool().putconn(conn)
+
+
+def memo_leitura(func):
+    """Em requisições GET, evita repetir a mesma consulta com os mesmos argumentos."""
+
+    @wraps(func)
+    def wrapper(*args):
+        if not has_request_context() or request.method != "GET":
+            return func(*args)
+        memo = g.setdefault("_memo_leitura", {})
+        chave = (func.__name__, args)
+        if chave not in memo:
+            memo[chave] = func(*args)
+        return memo[chave]
+
+    return wrapper
+
+
 def get_connection() -> ConnectionCompat:
     if USE_POSTGRES:
+        ociosa = g.pop("_pg_ociosa", None) if has_request_context() else None
+        if ociosa is not None:
+            return ConnectionCompat(ociosa, postgres=True, from_pool=True)
         pool = _get_pg_pool()
         conn = pool.getconn()
         return ConnectionCompat(conn, postgres=True, from_pool=True)

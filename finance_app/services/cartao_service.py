@@ -5,7 +5,7 @@ import re
 import unicodedata
 from typing import Dict, List, Tuple
 
-from finance_app.database import USE_POSTGRES, get_connection
+from finance_app.database import USE_POSTGRES, get_connection, memo_leitura
 from finance_app.models import CartaoCategoria, CartaoConfig, CartaoParcelada, CartaoAvista
 
 
@@ -96,6 +96,7 @@ def _normalizar_parcela_atual_no_banco(cur) -> None:
     )
 
 
+@memo_leitura
 def listar_categorias() -> List[CartaoCategoria]:
     conn = get_connection()
     cur = conn.cursor()
@@ -244,6 +245,7 @@ def categoria_existe(categoria_id: int | None) -> bool:
     return ok
 
 
+@memo_leitura
 def get_config() -> CartaoConfig:
     conn = get_connection()
     cur = conn.cursor()
@@ -307,6 +309,7 @@ def listar_parceladas_ativas() -> List[CartaoParcelada]:
     return [CartaoParcelada(**dict(r)) for r in rows]
 
 
+@memo_leitura
 def listar_parceladas() -> List[CartaoParcelada]:
     conn = get_connection()
     cur = conn.cursor()
@@ -378,6 +381,7 @@ def registrar_compra_avista(
     conn.close()
 
 
+@memo_leitura
 def listar_avista_mes(mes: int, ano: int) -> List[CartaoAvista]:
     conn = get_connection()
     cur = conn.cursor()

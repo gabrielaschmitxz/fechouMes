@@ -13,7 +13,7 @@ from pathlib import Path
 # Adiciona o diretório raiz ao path
 sys.path.insert(0, str(Path(__file__).parent))
 
-from finance_app.database import setup_database, get_connection, USE_POSTGRES
+from finance_app.database import setup_database, get_connection, liberar_conexao_requisicao, USE_POSTGRES
 from finance_app.services import (
     cartao_service,
     contas_service,
@@ -26,6 +26,25 @@ app.secret_key = os.getenv("SECRET_KEY", "dev-secret-change-me")
 app.logger.setLevel(logging.INFO)
 STATIC_ICONS_DIR = Path(__file__).parent / "static" / "icons"
 mimetypes.add_type("application/manifest+json", ".webmanifest")
+app.teardown_request(liberar_conexao_requisicao)
+
+
+@app.url_defaults
+def _versionar_estaticos(endpoint, values):
+    """Muda o endereço quando o arquivo muda, para o navegador poder guardá-lo sem conferir."""
+    if endpoint == "static" and "v" not in values:
+        try:
+            values["v"] = int((Path(app.static_folder) / values["filename"]).stat().st_mtime)
+        except OSError:
+            pass
+
+
+@app.after_request
+def _cache_estaticos(response):
+    if request.endpoint == "static" and request.args.get("v") and response.status_code == 200:
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    return response
+
 
 # Inicializa banco de dados
 setup_database()
@@ -849,12 +868,22 @@ def contas_fixas():
                 flash('Conta não encontrada ou já estava marcada como paga.', 'info')
             return _redirect_contas_fixas()
     
+    # Carregamento antecipado (a pessoa ainda não abriu este mês): não pode gravar nada.
+    antecipado = request.headers.get("X-Prefetch") == "1"
     conn = get_connection()
+    if antecipado:
+        conn.commit = lambda: None
     try:
         # Gera automaticamente do mês atual usando a mesma conexão do carregamento da tela.
         contas_service.gerar_contas_fixas_mes_atual(conn=conn)
         contas_service.garantir_contas_casa_competencia(mes, ano, conn=conn)
         contas = contas_service.listar_contas_fixas(mes, ano, conn=conn)
+        if antecipado:
+            conn.rollback()
+            gravadas = contas_service.listar_contas_fixas(mes, ano, conn=conn)
+            if contas != gravadas:
+                # Há contas a gerar: só quando a pessoa abrir o mês de verdade.
+                return "", 204
         totais = contas_service.calcular_totais_contas_fixas(mes, ano, contas=contas)
         pessoas_todas = pessoas_service.listar_pessoas(only_ativas=False, conn=conn)
     finally:

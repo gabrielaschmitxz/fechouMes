@@ -23,12 +23,12 @@
 </select>
 {% endmacro %}
 
-{% macro form_status(c, classe, rotulo, icone=None) %}
-<form method="POST">
+{% macro form_status(c, classe, rotulo, icone=None, alt_classe='', alt_rotulo='') %}
+<form method="POST" data-optimistic="status">
     {{ contas_retorno() }}
     <input type="hidden" name="action" value="{{ 'marcar_pago' if c.status == 'Pendente' else 'desfazer_pago' }}">
     <input type="hidden" name="conta_id" value="{{ c.id }}">
-    <button type="submit" class="{{ classe }}" {% if icone %}aria-label="{{ rotulo }} {{ c.nome }}" title="{{ rotulo }}"{% endif %}>{% if icone %}{{ ui.icon(icone) }}{% else %}{{ rotulo }}{% endif %}</button>
+    <button type="submit" class="{{ classe }}" {% if alt_classe %}data-alt-class="{{ alt_classe }}"{% endif %} {% if alt_rotulo %}data-alt-text="{{ alt_rotulo }}"{% endif %} {% if icone %}aria-label="{{ rotulo }} {{ c.nome }}" title="{{ rotulo }}"{% endif %}>{% if icone %}{{ ui.icon(icone) }}{% else %}{{ rotulo }}{% endif %}</button>
 </form>
 {% endmacro %}
 
@@ -67,7 +67,7 @@
     {% set pendente = c.status == 'Pendente' %}
     <article class="item {% if not pendente %}done{% endif %}" id="conta-{{ c.id }}" data-pending="{{ 1 if pendente else 0 }}" data-search="{{ c.nome }} {{ c.categoria or '' }} {{ c.desconto_pessoa_nome or '' }}">
         <div class="item-main">
-            {{ form_status(c, 'check' if pendente else 'check on', 'Marcar como paga' if pendente else 'Desfazer pagamento', 'check') }}
+            {{ form_status(c, 'check' if pendente else 'check on', 'Marcar como paga' if pendente else 'Desfazer pagamento', 'check', alt_classe='check on' if pendente else 'check') }}
             <div class="item-body">
                 <div class="item-title">{{ c.nome }}
                     <button type="button" class="edit-btn" data-toggle="collapse" data-target="#editar-conta-{{ c.id }}" aria-expanded="false" aria-controls="editar-conta-{{ c.id }}" aria-label="Editar {{ c.nome }}">{{ ui.icon('pencil') }}</button>
@@ -81,13 +81,13 @@
                     {%- if fim %} · até {{ fim[5:7] }}/{{ fim[:4] }}{% endif %}
                 </div>
                 <div class="item-tags">
-                    <span class="badge-soft {{ 'red' if pendente else 'green' }}">{{ 'Pendente' if pendente else 'Paga' }}</span>
+                    <span class="badge-soft {{ 'red' if pendente else 'green' }}" data-alt-class="badge-soft {{ 'green' if pendente else 'red' }}" data-alt-text="{{ 'Paga' if pendente else 'Pendente' }}">{{ 'Pendente' if pendente else 'Paga' }}</span>
                     {% if c.desconto_pessoa_nome %}<span class="badge-soft blue">{{ c.desconto_pessoa_nome }}</span>{% endif %}
                 </div>
             </div>
             <div class="item-side">
                 <span class="item-value">{{ ui.brl(c.valor_padrao) }}</span>
-                {{ form_status(c, 'text-btn', 'Pagar' if pendente else 'Desfazer') }}
+                {{ form_status(c, 'text-btn', 'Pagar' if pendente else 'Desfazer', alt_rotulo='Desfazer' if pendente else 'Pagar') }}
             </div>
         </div>
         <div class="collapse" id="editar-conta-{{ c.id }}">

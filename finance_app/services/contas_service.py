@@ -274,22 +274,18 @@ def garantir_contas_casa_competencia(mes: int, ano: int, conn=None) -> None:
         (idx_alvo,),
     )
     rows = cur.fetchall()
+    cur.execute(
+        "SELECT nome FROM contas_fixas WHERE mes_referencia = ? AND ano_referencia = ?;",
+        (int(mes), int(ano)),
+    )
+    nomes_existentes = {r["nome"] for r in cur.fetchall()}
 
     for r in rows:
         nome = r["nome"]
         categoria = r["categoria"]
         if not _categoria_casa_recorrente(categoria):
             continue
-        cur.execute(
-            """
-            SELECT 1
-            FROM contas_fixas
-            WHERE nome = ? AND mes_referencia = ? AND ano_referencia = ?
-            LIMIT 1;
-            """,
-            (nome, int(mes), int(ano)),
-        )
-        if cur.fetchone():
+        if nome in nomes_existentes:
             continue
 
         data_fim = r["data_fim"]
@@ -320,6 +316,7 @@ def garantir_contas_casa_competencia(mes: int, ano: int, conn=None) -> None:
             ano,
             data_fim,
         )
+        nomes_existentes.add(nome)
 
     cur.execute(
         """
