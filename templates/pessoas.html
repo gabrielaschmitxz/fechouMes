@@ -141,7 +141,7 @@
         {% set pendentes = contas_mes|rejectattr('pago')|list %}
         <div class="tab-pane fade {% if chave_mes == chave_mes_filtro %}show active{% endif %}" id="sub-mes-{{ r.pessoa.id }}-{{ loop.index0 }}" role="tabpanel">
             {% if contas_mes %}
-            <div class="group-head">{{ ui.icon('list') }}<h3>A receber</h3><strong class="warn">{{ ui.brl(pendentes|sum(attribute='valor')) }}</strong></div>
+            <div class="group-head">{{ ui.icon('list') }}<h3>A receber</h3><strong class="warn">{{ ui.brl(pendentes|map(attribute='valor')|map('float')|sum) }}</strong></div>
             <div class="group-sub">{{ contas_mes|length - pendentes|length }} recebidas · {{ pendentes|length }} a receber</div>
             {% for conta in contas_mes %}
             <div class="item {% if conta.pago %}done{% endif %}">
@@ -170,7 +170,7 @@
             {% endif %}
             {% endif %}
 
-            <div class="group-head">{{ ui.icon('tag') }}<h3>Descontos</h3><strong>{{ ui.brl(descontos_mes|sum(attribute='valor')) }}</strong></div>
+            <div class="group-head">{{ ui.icon('tag') }}<h3>Descontos</h3><strong>{{ ui.brl(descontos_mes|map(attribute='valor')|map('float')|sum) }}</strong></div>
             {% for d in descontos_mes %}
             <div class="item" id="desconto-{{ d.id }}">
                 <div class="item-main">
