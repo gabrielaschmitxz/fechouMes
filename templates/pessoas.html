@@ -1,9 +1,7 @@
 {% extends "base.html" %}
+{% import 'includes/ui.html' as ui with context %}
 
 {% block title %}Pessoas - Fechou Mês{% endblock %}
-
-{% block content %}
-<h1 style="color: #2d3748; margin-bottom: 1.5rem;">Pessoas / Terceiros</h1>
 
 {% macro pessoas_retorno(pessoa_id=none) %}
 <input type="hidden" name="ret_mes" value="{{ mes }}">
@@ -14,373 +12,233 @@
 {% endif %}
 {% endmacro %}
 
-<!-- Abas Pessoas -->
-<ul class="nav nav-tabs pessoas-tabs" role="tablist">
-    <li class="nav-item">
-        <a class="nav-link {% if not pessoa_ativa_id %}active{% endif %}" href="{{ url_for('pessoas', mes=mes, ano=ano) }}" role="tab">Cadastro</a>
-    </li>
-    {% for r in resumos %}
-    {% if not r.pessoa.padrao %}
-    <li class="nav-item">
-        <a class="nav-link {% if pessoa_ativa_id == r.pessoa.id %}active{% endif %}" href="{{ url_for('pessoas', mes=mes, ano=ano, pessoa_id=r.pessoa.id) }}" role="tab">{{ r.pessoa.nome }}</a>
-    </li>
+{% macro form_pagamento(r, m, conta, classe, rotulo, icone=None) %}
+<form method="POST">
+    {{ pessoas_retorno(r.pessoa.id) }}
+    <input type="hidden" name="action" value="{{ 'desfazer_pagamento_item' if conta.pago else 'registrar_pagamento_item' }}">
+    <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
+    <input type="hidden" name="conta_token" value="{{ conta.token }}">
+    <input type="hidden" name="mes_ref" value="{{ m.mes }}">
+    <input type="hidden" name="ano_ref" value="{{ m.ano }}">
+    {% if conta.pago %}
+    <input type="hidden" name="mes_item" value="{{ conta.mes_referencia }}">
+    <input type="hidden" name="ano_item" value="{{ conta.ano_referencia }}">
     {% endif %}
+    <button type="submit" class="{{ classe }}" {% if icone %}aria-label="{{ rotulo }} {{ conta.descricao }}" title="{{ rotulo }}"{% endif %}>{% if icone %}{{ ui.icon(icone) }}{% else %}{{ rotulo }}{% endif %}</button>
+</form>
+{% endmacro %}
+
+{% block content %}
+<h1 class="sr-only">Pessoas e terceiros</h1>
+<ul class="nav nav-tabs">
+    <li class="nav-item"><a class="nav-link {% if not pessoa_ativa_id %}active{% endif %}" href="{{ url_for('pessoas', mes=mes, ano=ano) }}">Todas</a></li>
+    {% for r in resumos if not r.pessoa.padrao %}
+    <li class="nav-item"><a class="nav-link {% if pessoa_ativa_id == r.pessoa.id %}active{% endif %}" href="{{ url_for('pessoas', mes=mes, ano=ano, pessoa_id=r.pessoa.id) }}">{{ r.pessoa.nome }}</a></li>
     {% endfor %}
 </ul>
 
-<div class="tab-content pessoas-tab-content">
-    {% if not pessoa_ativa_id %}
-    <div class="tab-pane fade show active" id="tab-cadastro-pessoa" role="tabpanel">
-        <section class="pessoa-section pessoa-section-new">
-        <div class="section-title">Nova pessoa</div>
-        <form method="POST" class="compact-person-form">
-            {{ pessoas_retorno() }}
-            <input type="hidden" name="action" value="nova_pessoa">
-            <div class="row form-row">
-                <div class="col-2">
-                    <div class="form-group">
-                        <label>Nome da pessoa</label>
-                        <input type="text" name="nome" required>
-                    </div>
-                </div>
-                <div class="col-2">
-                    <div class="form-group">
-                        <label>&nbsp;</label>
-                        <button type="submit" class="btn btn-primary">Cadastrar pessoa</button>
-                    </div>
-                </div>
-            </div>
-        </form>
-        </section>
-
-        <div class="pessoa-section-divider"></div>
-
-        <section class="pessoa-section pessoa-section-list">
-        <div class="section-title">Pessoas cadastradas</div>
-        <form method="GET" class="contas-filter" style="margin: 0.35rem 0 0.9rem;">
-            <div class="row form-row">
-                <div class="col-2">
-                    <div class="form-group">
-                        <label>Competência (mês)</label>
-                        <select name="mes">
-                            {% set meses = ["", "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"] %}
-                            {% for m in range(1, 13) %}
-                                <option value="{{ m }}" {% if m == mes %}selected{% endif %}>{{ "%02d"|format(m) }} - {{ meses[m] }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                </div>
-                <div class="col-2">
-                    <div class="form-group">
-                        <label>Competência (ano)</label>
-                        <input type="number" name="ano" value="{{ ano }}" min="2000" max="2100">
-                    </div>
-                </div>
-                <div class="col-2 form-action-col">
-                    <button type="submit" class="btn btn-primary">Aplicar</button>
-                </div>
-            </div>
-        </form>
-        {% if resumos %}
-        <div class="table table-blue">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Pessoa</th>
-                        <th>Total do mês</th>
-                        <th>Total pago</th>
-                        <th>Saldo pendente</th>
-                        <th>Status</th>
-                        <th>Padrão</th>
-                        <th>Ações</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for r in resumos %}
-                    <tr>
-                        <td>{{ r.pessoa.nome }}</td>
-                        <td>R$ {{ "{:,.2f}".format(r.total_mes) }}</td>
-                        <td>R$ {{ "{:,.2f}".format(r.total_pago) }}</td>
-                        <td style="color: {% if r.saldo_pend > 0 %}#ff6a00{% else %}green{% endif %};">
-                            R$ {{ "{:,.2f}".format(r.saldo_pend) }}
-                        </td>
-                        <td>
-                            {% if r.pessoa.ativo %}
-                            <span class="btn btn-success btn-sm" style="cursor: default; opacity: 0.95;">Ativa</span>
-                            {% else %}
-                            <span class="btn btn-secondary btn-sm" style="cursor: default; opacity: 0.95;">Inativa</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            <form method="POST" style="display: inline;">
-                                {{ pessoas_retorno() }}
-                                <input type="hidden" name="action" value="toggle_padrao">
-                                <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
-                                <button type="submit" class="btn btn-outline-primary btn-sm" title="Alternar padrão">
-                                    {% if r.pessoa.padrao %}★{% else %}☆{% endif %}
-                                </button>
-                            </form>
-                        </td>
-                        <td>
-                            <button class="btn btn-warning btn-sm" type="button" data-toggle="collapse" data-target="#editForm{{ r.pessoa.id }}" aria-expanded="false" aria-controls="editForm{{ r.pessoa.id }}" title="Editar">
-                                &#9998;
-                            </button>
-                            <span style="display: inline-block; width: 0.35rem;"></span>
-                            <form method="POST" style="display: inline;">
-                                {{ pessoas_retorno() }}
-                                <input type="hidden" name="action" value="excluir_pessoa">
-                                <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
-                                <button type="submit" class="btn btn-danger btn-sm" title="Excluir">&#128465;</button>
-                            </form>
-                        </td>
-                    </tr>
-                    <tr class="collapse" id="editForm{{ r.pessoa.id }}">
-                        <td colspan="7">
-                            <form method="POST" class="p-3 border rounded bg-light mb-2">
-                                {{ pessoas_retorno() }}
-                                <input type="hidden" name="action" value="editar_pessoa">
-                                <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
-                                <div class="form-group">
-                                    <label for="novo_nome_{{ r.pessoa.id }}">Novo Nome</label>
-                                    <input type="text" class="form-control" id="novo_nome_{{ r.pessoa.id }}" name="novo_nome" value="{{ r.pessoa.nome }}" required>
-                                </div>
-                                <div class="form-check">
-                                    <input type="checkbox" class="form-check-input" id="novo_ativo_{{ r.pessoa.id }}" name="novo_ativo" {% if r.pessoa.ativo %}checked{% endif %}>
-                                    <label class="form-check-label" for="novo_ativo_{{ r.pessoa.id }}">Ativo</label>
-                                </div>
-                                <button type="submit" class="btn btn-primary btn-sm mt-2">Salvar Alterações</button>
-                            </form>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <p>Nenhuma pessoa cadastrada.</p>
-        {% endif %}
-        </section>
+{% if not pessoa_ativa_id %}
+{% set pct = (total_pago_geral / total_mes_geral * 100) if total_mes_geral else 0 %}
+<section class="panel">
+    <div class="panel-head">
+        <h2>Pessoas</h2>
+        <button type="button" class="chip" data-toggle="modal" data-target="#nova-pessoa">{{ ui.icon('plus') }} Pessoa</button>
     </div>
-    {% endif %}
+
+    {{ ui.month_nav('pessoas', mes, ano, atual=(mes, ano) == (hoje_mes, hoje_ano)) }}
+
+    <div class="caption">Total do mês</div>
+    <div class="big pos">{{ ui.brl(total_mes_geral) }}</div>
+    <div class="bar"><span style="width: {{ [[pct, 0]|max, 100]|min }}%"></span></div>
+    <div class="legend">
+        <span><i class="dot green"></i> Já recebido <strong class="pos">{{ ui.brl(total_pago_geral) }}</strong></span>
+        <span><i class="dot orange"></i> Falta receber <strong class="warn">{{ ui.brl(saldo_pend_geral) }}</strong></span>
+    </div>
+    <hr class="divider">
+    <div class="note">{{ ui.icon('star') }}<span>A estrela marca quem é da casa (padrão): essa pessoa não entra nos totais a receber.</span></div>
 
     {% for r in resumos %}
-    {% if not r.pessoa.padrao and pessoa_ativa_id == r.pessoa.id %}
-    <div class="tab-pane fade show active" id="tab-pessoa-{{ r.pessoa.id }}" role="tabpanel">
-        <section class="pessoa-section pessoa-section-receber" style="margin-top: 0.5rem;">
-            {% set previsao = previsao_mes_por_pessoa.get(r.pessoa.id, {'meses': [], 'total_geral': 0.0}) %}
-            <div style="margin-top: 1rem;">
-                <h5 style="margin: 0 0 0.5rem 0;">Lançamentos por mês</h5>
-                <div style="font-weight: 700; margin-bottom: 0.5rem;">
-                    Total geral previsto: R$ {{ "{:,.2f}".format(previsao.total_geral_liquido if previsao.total_geral_liquido is defined else previsao.total_geral) }}
+    <article class="item" id="pessoa-{{ r.pessoa.id }}">
+        <div class="item-main">
+            <span class="avatar c{{ loop.index0 % 4 + 1 }} {% if not r.pessoa.ativo %}off{% endif %}" aria-hidden="true">{{ r.pessoa.nome[:1] }}</span>
+            <div class="item-body">
+                <div class="item-title">{{ r.pessoa.nome }}
+                    <button class="edit-btn" type="button" data-toggle="collapse" data-target="#editForm{{ r.pessoa.id }}" aria-expanded="false" aria-controls="editForm{{ r.pessoa.id }}" aria-label="Editar {{ r.pessoa.nome }}">{{ ui.icon('pencil') }}</button>
                 </div>
-                {% if previsao.meses %}
-                {% set meses_nome = ["", "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"] %}
-                {% set chave_mes_filtro = previsao.chave_mes_ativo if previsao.chave_mes_ativo else (ano|string ~ '-' ~ ("%02d"|format(mes))) %}
-                <ul class="nav nav-tabs pessoas-tabs" role="tablist" style="margin-bottom: 0.75rem;">
-                    {% for m in previsao.meses %}
-                    {% set chave_mes_tab = m.ano|string ~ '-' ~ ("%02d"|format(m.mes)) %}
-                    <li class="nav-item">
-                        <a class="nav-link {% if chave_mes_tab == chave_mes_filtro %}active{% endif %}" data-toggle="tab" href="#sub-mes-{{ r.pessoa.id }}-{{ loop.index0 }}" role="tab">
-                            {{ "%02d"|format(m.mes) }}/{{ m.ano }} - {{ meses_nome[m.mes] }}
-                        </a>
-                    </li>
-                    {% endfor %}
-                </ul>
-                <div class="tab-content">
-                    {% for m in previsao.meses %}
-                    {% set chave_mes_tab = m.ano|string ~ '-' ~ ("%02d"|format(m.mes)) %}
-                    <div class="tab-pane fade {% if chave_mes_tab == chave_mes_filtro %}show active{% endif %}" id="sub-mes-{{ r.pessoa.id }}-{{ loop.index0 }}" role="tabpanel">
-                        {% set chave_mes = m.ano|string ~ '-' ~ ("%02d"|format(m.mes)) %}
-                        {% set contas_mes = contas_status_por_pessoa_mes.get(r.pessoa.id, {}).get(chave_mes, []) %}
-                        {% set descontos_mes = descontos_itens_por_pessoa_mes.get(r.pessoa.id, {}).get(chave_mes, []) %}
-                        <h6 style="margin: 0 0 0.5rem 0;">Receber pagamento</h6>
-                        {% if contas_mes %}
-                        {% set ns_mes = namespace(pendentes=0) %}
-                        <div class="table table-green">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Conta</th>
-                                        <th>Valor</th>
-                                        <th>Status</th>
-                                        <th>Ação</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for conta in contas_mes %}
-                                    {% if not conta.pago %}{% set ns_mes.pendentes = ns_mes.pendentes + 1 %}{% endif %}
-                                    <tr>
-                                        <td>{{ conta.descricao }}</td>
-                                        <td>R$ {{ "{:,.2f}".format(conta.valor) }}</td>
-                                        <td>
-                                            {% if conta.pago %}
-                                            <span class="btn btn-success btn-sm" style="cursor: default; opacity: 0.9;">Pago</span>
-                                            {% else %}
-                                            <span class="btn btn-secondary btn-sm" style="cursor: default; opacity: 0.9;">Pendente</span>
-                                            {% endif %}
-                                        </td>
-                                        <td>
-                                            {% if not conta.pago %}
-                                            <form method="POST" style="display:inline;">
-                                                {{ pessoas_retorno(r.pessoa.id) }}
-                                                <input type="hidden" name="action" value="registrar_pagamento_item">
-                                                <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
-                                                <input type="hidden" name="conta_token" value="{{ conta.token }}">
-                                                <input type="hidden" name="mes_ref" value="{{ m.mes }}">
-                                                <input type="hidden" name="ano_ref" value="{{ m.ano }}">
-                                                <button type="submit" class="btn btn-success btn-sm" title="Marcar como pago">&#10003;</button>
-                                            </form>
-                                            {% else %}
-                                            <form method="POST" style="display:inline;">
-                                                {{ pessoas_retorno(r.pessoa.id) }}
-                                                <input type="hidden" name="action" value="desfazer_pagamento_item">
-                                                <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
-                                                <input type="hidden" name="conta_token" value="{{ conta.token }}">
-                                                <input type="hidden" name="mes_ref" value="{{ m.mes }}">
-                                                <input type="hidden" name="ano_ref" value="{{ m.ano }}">
-                                                <input type="hidden" name="mes_item" value="{{ conta.mes_referencia }}">
-                                                <input type="hidden" name="ano_item" value="{{ conta.ano_referencia }}">
-                                                <button type="submit" class="btn btn-warning btn-sm" title="Desfazer pagamento">&#8634;</button>
-                                            </form>
-                                            {% endif %}
-                                        </td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
+                {% if not r.pessoa.padrao %}
+                <div class="item-meta">Total {{ ui.brl(r.total_mes) }} · pago {{ ui.brl(r.total_pago) }}</div>
+                {% endif %}
+                <div class="item-tags">
+                    {% if r.pessoa.padrao %}<span class="badge-soft blue">Padrão</span>{% endif %}
+                    {% if not r.pessoa.ativo %}<span class="badge-soft">Inativa</span>{% endif %}
+                </div>
+            </div>
+            {% if not r.pessoa.padrao %}
+            <div class="item-side">
+                <span class="item-value {{ 'warn' if r.saldo_pend > 0 else 'pos' }}">{{ ui.brl(r.saldo_pend) }}</span>
+                <div class="muted small-text">pendente</div>
+            </div>
+            {% endif %}
+            <form method="POST">
+                {{ pessoas_retorno() }}
+                <input type="hidden" name="action" value="toggle_padrao">
+                <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
+                <button type="submit" class="star-btn {% if r.pessoa.padrao %}on{% endif %}" aria-pressed="{{ 'true' if r.pessoa.padrao else 'false' }}" aria-label="Alternar {{ r.pessoa.nome }} como padrão" title="Alternar padrão">{{ ui.icon('star') }}</button>
+            </form>
+        </div>
+        <div class="collapse" id="editForm{{ r.pessoa.id }}">
+            <div class="edit-panel">
+                <form method="POST" class="stack-form">
+                    {{ pessoas_retorno() }}
+                    <input type="hidden" name="action" value="editar_pessoa">
+                    <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
+                    <div class="form-group">
+                        <label for="novo_nome_{{ r.pessoa.id }}">Nome</label>
+                        <input type="text" id="novo_nome_{{ r.pessoa.id }}" name="novo_nome" value="{{ r.pessoa.nome }}" required>
+                    </div>
+                    <label class="switch"><input type="checkbox" name="novo_ativo" {% if r.pessoa.ativo %}checked{% endif %}> Ativa</label>
+                    <button type="submit" class="btn btn-primary">Salvar alterações</button>
+                </form>
+                <form method="POST">
+                    {{ pessoas_retorno() }}
+                    <input type="hidden" name="action" value="excluir_pessoa">
+                    <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
+                    <button type="submit" class="text-btn danger">Excluir pessoa</button>
+                </form>
+            </div>
+        </div>
+    </article>
+    {% else %}
+    <p class="empty">Nenhuma pessoa cadastrada.</p>
+    {% endfor %}
+</section>
+{% endif %}
+
+{% for r in resumos if not r.pessoa.padrao and pessoa_ativa_id == r.pessoa.id %}
+{% set previsao = previsao_mes_por_pessoa.get(r.pessoa.id, {'meses': [], 'total_geral': 0.0}) %}
+<section class="panel">
+    <div class="panel-head">
+        <h2>{{ r.pessoa.nome }}</h2>
+        <span class="avatar c1" aria-hidden="true">{{ r.pessoa.nome[:1] }}</span>
+    </div>
+    <div class="caption">Total geral previsto</div>
+    <div class="big pos">{{ ui.brl(previsao.total_geral_liquido if previsao.total_geral_liquido is defined else previsao.total_geral) }}</div>
+    <hr class="divider">
+
+    {% if previsao.meses %}
+    {% set chave_mes_filtro = previsao.chave_mes_ativo if previsao.chave_mes_ativo else (ano|string ~ '-' ~ ("%02d"|format(mes))) %}
+    <ul class="nav nav-tabs" role="tablist">
+        {% for m in previsao.meses %}
+        {% set chave_mes = m.ano|string ~ '-' ~ ("%02d"|format(m.mes)) %}
+        <li class="nav-item"><a class="nav-link {% if chave_mes == chave_mes_filtro %}active{% endif %}" data-toggle="tab" href="#sub-mes-{{ r.pessoa.id }}-{{ loop.index0 }}" role="tab">{{ meses_nomes[m.mes] }}/{{ m.ano }}</a></li>
+        {% endfor %}
+    </ul>
+    <div class="tab-content">
+        {% for m in previsao.meses %}
+        {% set chave_mes = m.ano|string ~ '-' ~ ("%02d"|format(m.mes)) %}
+        {% set contas_mes = contas_status_por_pessoa_mes.get(r.pessoa.id, {}).get(chave_mes, []) %}
+        {% set descontos_mes = descontos_itens_por_pessoa_mes.get(r.pessoa.id, {}).get(chave_mes, []) %}
+        {% set pendentes = contas_mes|rejectattr('pago')|list %}
+        <div class="tab-pane fade {% if chave_mes == chave_mes_filtro %}show active{% endif %}" id="sub-mes-{{ r.pessoa.id }}-{{ loop.index0 }}" role="tabpanel">
+            {% if contas_mes %}
+            <div class="group-head">{{ ui.icon('list') }}<h3>A receber</h3><strong class="warn">{{ ui.brl(pendentes|sum(attribute='valor')) }}</strong></div>
+            <div class="group-sub">{{ contas_mes|length - pendentes|length }} recebidas · {{ pendentes|length }} a receber</div>
+            {% for conta in contas_mes %}
+            <div class="item {% if conta.pago %}done{% endif %}">
+                <div class="item-main">
+                    {{ form_pagamento(r, m, conta, 'check on' if conta.pago else 'check', 'Desfazer pagamento' if conta.pago else 'Marcar como pago', 'check') }}
+                    <div class="item-body">
+                        <div class="item-title">{{ conta.descricao }}</div>
+                        <div class="item-tags"><span class="badge-soft {{ 'green' if conta.pago else 'amber' }}">{{ 'Pago' if conta.pago else 'Pendente' }}</span></div>
+                    </div>
+                    <div class="item-side">
+                        <span class="item-value">{{ ui.brl(conta.valor) }}</span>
+                        {{ form_pagamento(r, m, conta, 'text-btn', 'Desfazer' if conta.pago else 'Receber') }}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+            {% if pendentes %}
+            <form method="POST" style="margin-top: 0.5rem;">
+                {{ pessoas_retorno(r.pessoa.id) }}
+                <input type="hidden" name="action" value="registrar_pagamento_todos">
+                        <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
+                        <input type="hidden" name="mes_ref" value="{{ m.mes }}">
+                        <input type="hidden" name="ano_ref" value="{{ m.ano }}">
+                <button type="submit" class="btn btn-green btn-block">{{ ui.icon('check') }} Marcar tudo como pago</button>
+            </form>
+            {% endif %}
+            {% endif %}
+
+            <div class="group-head">{{ ui.icon('tag') }}<h3>Descontos</h3><strong>{{ ui.brl(descontos_mes|sum(attribute='valor')) }}</strong></div>
+            {% for d in descontos_mes %}
+            <div class="item" id="desconto-{{ d.id }}">
+                <div class="item-main">
+                    <div class="item-body">
+                        <div class="item-title">{{ d.descricao }}
+                            <button type="button" class="edit-btn" data-toggle="collapse" data-target="#editar-desconto-{{ d.id }}" aria-expanded="false" aria-controls="editar-desconto-{{ d.id }}" aria-label="Editar {{ d.descricao }}">{{ ui.icon('pencil') }}</button>
                         </div>
-                        {% if ns_mes.pendentes > 0 %}
-                        <form method="POST" style="margin: 0.55rem 0 0.85rem;">
+                    </div>
+                    <div class="item-side"><span class="item-value">{{ ui.brl(d.valor) }}</span></div>
+                </div>
+                <div class="collapse" id="editar-desconto-{{ d.id }}">
+                    <div class="edit-panel">
+                        <form method="POST">
                             {{ pessoas_retorno(r.pessoa.id) }}
-                            <input type="hidden" name="action" value="registrar_pagamento_todos">
+                            <input type="hidden" name="action" value="editar_desconto">
                             <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
-                            <input type="hidden" name="mes_ref" value="{{ m.mes }}">
-                            <input type="hidden" name="ano_ref" value="{{ m.ano }}">
-                            <button type="submit" class="btn btn-success">Marcar tudo como pago</button>
-                        </form>
-                        {% endif %}
-                        {% endif %}
-                        <h6 style="margin: 0 0 0.5rem 0;">Descontos</h6>
-                        <form method="POST" style="margin: 0.25rem 0 0.75rem;">
-                            {{ pessoas_retorno(r.pessoa.id) }}
-                            <input type="hidden" name="action" value="adicionar_desconto">
-                            <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
-                            <input type="hidden" name="mes_ref" value="{{ m.mes }}">
-                            <input type="hidden" name="ano_ref" value="{{ m.ano }}">
-                            <div class="row form-row">
-                                <div class="col-3">
-                                    <div class="form-group">
-                                        <label>Descrição do desconto</label>
-                                        <input type="text" name="descricao_desconto" placeholder="Ex.: Acordo, cupom, abatimento">
-                                    </div>
-                                </div>
-                                <div class="col-2">
-                                    <div class="form-group">
-                                        <label>Desconto (R$)</label>
-                                        <input type="text" class="money-input" inputmode="numeric" autocomplete="off" name="valor_desconto">
-                                    </div>
-                                </div>
-                                <div class="col-2 form-action-col">
-                                    <button type="submit" class="btn btn-primary">Adicionar desconto</button>
-                                </div>
+                            <input type="hidden" name="desconto_id" value="{{ d.id }}">
+                            <div class="fgrid">
+                                <div class="form-group"><label>Descrição</label><input type="text" name="descricao_desconto" value="{{ d.descricao }}" required></div>
+                                <div class="form-group"><label>Valor (R$)</label><input type="text" class="money-input" inputmode="numeric" autocomplete="off" name="valor_desconto" value="{{ '%.2f'|format(d.valor) }}" required></div>
+                                <button type="submit" class="btn btn-primary full">Salvar</button>
                             </div>
                         </form>
-                        {% if descontos_mes %}
-                        <div class="table table-blue" style="margin-bottom: 0.9rem;">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Descrição</th>
-                                        <th>Valor</th>
-                                        <th>Ações</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for d in descontos_mes %}
-                                    <tr>
-                                        <td>{{ d.descricao }}</td>
-                                        <td>R$ {{ "{:,.2f}".format(d.valor) }}</td>
-                                        <td>
-                                            <button
-                                                type="button"
-                                                class="btn btn-warning btn-sm"
-                                                data-toggle="collapse"
-                                                data-target="#editar-desconto-{{ d.id }}"
-                                                aria-expanded="false"
-                                                aria-controls="editar-desconto-{{ d.id }}"
-                                                title="Editar">
-                                                &#9998;
-                                            </button>
-                                            <form method="POST" style="display:inline;">
-                                                {{ pessoas_retorno(r.pessoa.id) }}
-                                                <input type="hidden" name="action" value="excluir_desconto">
-                                                <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
-                                                <input type="hidden" name="desconto_id" value="{{ d.id }}">
-                                                <button type="submit" class="btn btn-danger btn-sm" title="Excluir">&#128465;</button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                    <tr class="collapse" id="editar-desconto-{{ d.id }}">
-                                        <td colspan="3">
-                                            <form method="POST">
-                                                {{ pessoas_retorno(r.pessoa.id) }}
-                                                <input type="hidden" name="action" value="editar_desconto">
-                                                <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
-                                                <input type="hidden" name="desconto_id" value="{{ d.id }}">
-                                                <div class="row form-row">
-                                                    <div class="col-4">
-                                                        <div class="form-group">
-                                                            <label>Descrição</label>
-                                                            <input type="text" name="descricao_desconto" value="{{ d.descricao }}" required>
-                                                        </div>
-                                                    </div>
-                                                    <div class="col-2">
-                                                        <div class="form-group">
-                                                            <label>Valor (R$)</label>
-                                                            <input
-                                                                type="text"
-                                                                class="money-input"
-                                                                inputmode="numeric"
-                                                                autocomplete="off"
-                                                                name="valor_desconto"
-                                                                value="{{ '%.2f'|format(d.valor) }}"
-                                                                required
-                                                            >
-                                                        </div>
-                                                    </div>
-                                                    <div class="col-2 form-action-col">
-                                                        <button type="submit" class="btn btn-primary btn-sm">Salvar</button>
-                                                    </div>
-                                                </div>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                        {% endif %}
-
+                        <form method="POST">
+                            {{ pessoas_retorno(r.pessoa.id) }}
+                            <input type="hidden" name="action" value="excluir_desconto">
+                            <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
+                            <input type="hidden" name="desconto_id" value="{{ d.id }}">
+                            <button type="submit" class="text-btn danger">Excluir desconto</button>
+                        </form>
                     </div>
-                    {% endfor %}
                 </div>
-                {% else %}
-                <p>Sem contas previstas.</p>
-                {% endif %}
             </div>
-        </section>
+            {% endfor %}
+            <div class="edit-panel">
+                <form method="POST">
+                    {{ pessoas_retorno(r.pessoa.id) }}
+                    <input type="hidden" name="action" value="adicionar_desconto">
+                        <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
+                        <input type="hidden" name="mes_ref" value="{{ m.mes }}">
+                        <input type="hidden" name="ano_ref" value="{{ m.ano }}">
+                    <div class="fgrid">
+                        <div class="form-group"><label>Descrição do desconto</label><input type="text" name="descricao_desconto" placeholder="Ex.: Acordo, cupom" required></div>
+                        <div class="form-group"><label>Desconto (R$)</label><input type="text" class="money-input" inputmode="numeric" autocomplete="off" name="valor_desconto" required></div>
+                        <button type="submit" class="btn btn-primary full">Adicionar desconto</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
     </div>
+    {% else %}
+    <p class="empty">Sem contas previstas.</p>
     {% endif %}
-    {% endfor %}
-</div>
-
-<div class="pessoa-resumo-mes" style="margin-top: 1rem;">
-    <strong>Total geral do mês: R$ {{ "{:,.2f}".format(total_mes_geral) }}</strong><br>
-    <small>Total pago: R$ {{ "{:,.2f}".format(total_pago_geral) }} | Saldo pendente: R$ {{ "{:,.2f}".format(saldo_pend_geral) }}</small>
-</div>
-
+</section>
+{% endfor %}
 {% endblock %}
 
-
-
-
+{% block modals %}
+{% call ui.modal('nova-pessoa', 'Nova pessoa') %}
+<form method="POST" class="stack-form">
+    {{ pessoas_retorno() }}
+    <input type="hidden" name="action" value="nova_pessoa">
+    <div class="form-group">
+        <label>Nome da pessoa</label>
+        <input type="text" name="nome" required>
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">Cadastrar pessoa</button>
+</form>
+{% endcall %}
+{% endblock %}

@@ -1,3 +1,4 @@
+{% import 'includes/ui.html' as ui with context %}
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -11,33 +12,35 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-    <div class="app-container">
-        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Abrir menu">☰</button>
-
-        <!-- Sidebar -->
-        <aside class="sidebar" id="appSidebar">
-            <div class="sidebar-header">
-                <h2>Fechou Mês</h2>
-                <p>Controle Financeiro</p>
+    {% set usuario = session.get('username') or 'Usuário' %}
+    <div class="shell">
+        <header class="topbar">
+            <span class="avatar" aria-hidden="true">{{ usuario[:1] }}</span>
+            <div class="topbar-id">
+                <div class="topbar-name">{{ usuario }}</div>
+                <div class="topbar-date">{{ meses_nomes[hoje_mes] }} de {{ hoje_ano }}</div>
             </div>
-            <nav class="sidebar-nav">
-                <a href="{{ url_for('dashboard') }}" class="nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}">Dashboard</a>
-                <a href="{{ url_for('cartao') }}" class="nav-item {% if request.endpoint == 'cartao' %}active{% endif %}">Cartão de Crédito</a>
-                <a href="{{ url_for('contas_fixas') }}" class="nav-item {% if request.endpoint == 'contas_fixas' %}active{% endif %}">Contas Fixas</a>
-                <a href="{{ url_for('pessoas') }}" class="nav-item {% if request.endpoint == 'pessoas' %}active{% endif %}">Pessoas</a>
-            </nav>
-        </aside>
+            <div class="topbar-actions">
+                <button type="button" class="icon-btn" id="themeBtn" aria-label="Alternar tema escuro" title="Alternar tema">
+                    <span class="when-off">{{ ui.icon('moon') }}</span><span class="when-on">{{ ui.icon('sun') }}</span>
+                </button>
+                <button type="button" class="icon-btn" id="hideBtn" aria-label="Ocultar valores" title="Ocultar ou mostrar valores">
+                    <span class="when-off">{{ ui.icon('eye') }}</span><span class="when-on">{{ ui.icon('eye-off') }}</span>
+                </button>
+                <a class="icon-btn" href="{{ url_for('logout') }}" aria-label="Sair" title="Sair">{{ ui.icon('logout') }}</a>
+            </div>
+        </header>
 
-        <!-- Main Content -->
+        <nav class="main-nav" aria-label="Principal">
+            {% for endpoint, rotulo in [('dashboard', 'Visão geral'), ('cartao', 'Cartão'), ('contas_fixas', 'Contas fixas'), ('pessoas', 'Pessoas')] %}
+            <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}class="active" aria-current="page"{% endif %}>{{ rotulo }}</a>
+            {% endfor %}
+        </nav>
+
         <main class="main-content">
-            {% if session.get('user_id') %}
-                <div style="display: flex; justify-content: flex-end; margin-bottom: 0.75rem;">
-                    <a href="{{ url_for('logout') }}" class="btn btn-secondary btn-sm">Sair</a>
-                </div>
-            {% endif %}
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
-                    <div class="flash-messages">
+                    <div class="flash-messages" role="status">
                         {% for category, message in messages %}
                             <div class="flash flash-{{ category }}">{{ message }}</div>
                         {% endfor %}
@@ -48,35 +51,107 @@
             {% block content %}{% endblock %}
         </main>
     </div>
+
+    <button type="button" class="fab" data-toggle="modal" data-target="#menu-adicionar" aria-label="Adicionar">{{ ui.icon('plus') }}</button>
+
+    {% call ui.modal('menu-adicionar', 'Adicionar') %}
+    {% for endpoint, alvo, icone, rotulo in [('cartao', 'nova-compra', 'card', 'Compra no cartão'), ('contas_fixas', 'nova-conta', 'repeat', 'Conta fixa'), ('pessoas', 'nova-pessoa', 'user', 'Pessoa')] %}
+    <a class="link-row" href="{{ url_for(endpoint) }}#{{ alvo }}" data-open-modal="{{ alvo }}">{{ ui.icon(icone) }}<span class="grow">{{ rotulo }}</span>{{ ui.icon('right') }}</a>
+    {% endfor %}
+    {% endcall %}
+
+    {% block modals %}{% endblock %}
+
     <!-- jQuery, Popper.js, Bootstrap JS -->
     <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.4/dist/umd/popper.min.js"></script>
     <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
     <script>
         (function () {
-            function initMobileSidebar() {
-                const btn = document.getElementById("mobileMenuBtn");
-                const sidebar = document.getElementById("appSidebar");
-                const container = document.querySelector(".app-container");
-                if (!btn || !sidebar || !container) return;
+            function initPreferences() {
+                const root = document.documentElement;
+                const themeBtn = document.getElementById("themeBtn");
+                const hideBtn = document.getElementById("hideBtn");
 
-                btn.addEventListener("click", function () {
-                    sidebar.classList.toggle("open");
-                    container.classList.toggle("sidebar-open");
+                function sync() {
+                    themeBtn.setAttribute("aria-pressed", String(root.dataset.theme === "dark"));
+                    hideBtn.setAttribute("aria-pressed", String(root.classList.contains("hide-values")));
+                }
+                themeBtn.addEventListener("click", function () {
+                    window.fmSetTheme(root.dataset.theme === "dark" ? "light" : "dark");
+                    sync();
+                    document.dispatchEvent(new Event("fm:prefs"));
                 });
+                hideBtn.addEventListener("click", function () {
+                    const hidden = root.classList.toggle("hide-values");
+                    try { localStorage.setItem("fm_hide", hidden ? "1" : "0"); } catch (err) { /* sem armazenamento */ }
+                    sync();
+                    document.dispatchEvent(new Event("fm:prefs"));
+                });
+                sync();
+            }
 
-                sidebar.querySelectorAll("a.nav-item").forEach(function (link) {
-                    link.addEventListener("click", function () {
-                        sidebar.classList.remove("open");
-                        container.classList.remove("sidebar-open");
+            function initNavigation() {
+                document.querySelectorAll(".main-nav, .nav-tabs").forEach(function (nav) {
+                    const active = nav.querySelector(".active");
+                    if (active) nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+                });
+                document.addEventListener("click", function (event) {
+                    document.querySelectorAll(".month-pick[open]").forEach(function (pick) {
+                        if (!pick.contains(event.target)) pick.open = false;
                     });
                 });
+            }
 
-                container.addEventListener("click", function (event) {
-                    if (!container.classList.contains("sidebar-open")) return;
-                    if (sidebar.contains(event.target) || btn.contains(event.target)) return;
-                    sidebar.classList.remove("open");
-                    container.classList.remove("sidebar-open");
+            function initModals() {
+                const $ = window.jQuery;
+                if (!$) return;
+
+                function openFromHash() {
+                    const alvo = window.location.hash.slice(1);
+                    const el = alvo && document.getElementById(alvo);
+                    if (!el || !el.classList.contains("modal")) return;
+                    history.replaceState(null, "", window.location.pathname + window.location.search);
+                    $(el).modal("show");
+                }
+
+                document.querySelectorAll("[data-open-modal]").forEach(function (link) {
+                    link.addEventListener("click", function (event) {
+                        const el = document.getElementById(link.dataset.openModal);
+                        if (!el) return;
+                        event.preventDefault();
+                        $("#menu-adicionar").one("hidden.bs.modal", function () { $(el).modal("show"); }).modal("hide");
+                    });
+                });
+                openFromHash();
+            }
+
+            function initFilters() {
+                document.querySelectorAll("[data-filter]").forEach(function (box) {
+                    const input = box.querySelector("[data-filter-text]");
+                    const chip = box.querySelector("[data-filter-pending]");
+                    const empty = box.querySelector("[data-filter-empty]");
+                    const items = Array.from(box.querySelectorAll("[data-search]"));
+                    const normalize = function (text) {
+                        return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+                    };
+
+                    function apply() {
+                        const term = normalize(input ? input.value.trim() : "");
+                        const pending = chip && chip.getAttribute("aria-pressed") === "true";
+                        let visible = 0;
+                        items.forEach(function (item) {
+                            const show = normalize(item.dataset.search).includes(term) && (!pending || item.dataset.pending === "1");
+                            item.hidden = !show;
+                            if (show) visible += 1;
+                        });
+                        if (empty) empty.hidden = visible > 0;
+                    }
+                    if (input) input.addEventListener("input", apply);
+                    if (chip) chip.addEventListener("click", function () {
+                        chip.setAttribute("aria-pressed", String(chip.getAttribute("aria-pressed") !== "true"));
+                        apply();
+                    });
                 });
             }
 
@@ -133,7 +208,7 @@
                 var tabs = Array.from(document.querySelectorAll(".main-content .nav-tabs .nav-link.active"))
                     .map(function (link) { return link.getAttribute("href") || ""; })
                     .filter(function (href) { return href; });
-                var anchorEl = form.closest("[id]");
+                var anchorEl = form.closest(".modal") ? null : form.closest("[id]");
                 if (!anchorEl || !anchorEl.id) {
                     var marked = form.closest(".lancamento-card, tr[id], section[id], article[id]");
                     if (marked && marked.id) {
@@ -205,7 +280,10 @@
                 if ("scrollRestoration" in history) {
                     history.scrollRestoration = "manual";
                 }
-                initMobileSidebar();
+                initPreferences();
+                initNavigation();
+                initModals();
+                initFilters();
                 document.querySelectorAll("input.money-input").forEach(initMoneyInput);
 
                 document.querySelectorAll("form").forEach(function (form) {
@@ -213,7 +291,7 @@
                         const actionInput = form.querySelector('input[name="action"]');
                         const actionValue = actionInput ? String(actionInput.value || "").trim().toLowerCase() : "";
                         if (actionValue.startsWith("excluir_")) {
-                            const ok = window.confirm("Tem certeza que deseja excluir este item?\n\nSim para confirmar ou Cancelar para voltar.");
+                            const ok = window.confirm(form.dataset.confirm || "Tem certeza que deseja excluir este item?\n\nSim para confirmar ou Cancelar para voltar.");
                             if (!ok) {
                                 event.preventDefault();
                                 return;

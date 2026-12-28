@@ -1,10 +1,7 @@
 {% extends "base.html" %}
+{% import 'includes/ui.html' as ui with context %}
 
 {% block title %}Cartão - Fechou Mês{% endblock %}
-
-{% block content %}
-<h1 style="color: #2d3748; margin-bottom: 1.5rem;">Cartão de Crédito</h1>
-{% set meses = ["", "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"] %}
 
 {% macro select_categoria(name, selected_id=None) %}
 <select name="{{ name }}">
@@ -44,488 +41,384 @@
 {% endmacro %}
 
 {% macro form_editar_lancamento(l) %}
-<form method="POST" class="lancamento-edit-form">
+<form method="POST">
     {{ cartao_retorno_lancamentos() }}
     <input type="hidden" name="action" value="editar_lancamento">
     <input type="hidden" name="tipo" value="{{ l.tipo }}">
     <input type="hidden" name="lancamento_id" value="{{ l.id }}">
-    <div class="row form-row">
-        <div class="col-12 col-md-6">
-            <div class="form-group">
-                <label>Descrição</label>
-                <input type="text" name="descricao" value="{{ l.descricao }}" required>
-            </div>
+    <div class="fgrid">
+        <div class="form-group full">
+            <label>Descrição</label>
+            <input type="text" name="descricao" value="{{ l.descricao }}" required>
         </div>
-        <div class="col-6 col-md-3">
-            <div class="form-group">
-                <label>{% if l.tipo == 'parcelado' %}Valor parcela (R$){% else %}Valor (R$){% endif %}</label>
-                <input type="text" class="money-input" inputmode="numeric" autocomplete="off" name="valor" value="{{ '%.2f'|format(l.valor) }}" required>
-            </div>
+        <div class="form-group">
+            <label>{% if l.tipo == 'parcelado' %}Valor parcela (R$){% else %}Valor (R$){% endif %}</label>
+            <input type="text" class="money-input" inputmode="numeric" autocomplete="off" name="valor" value="{{ '%.2f'|format(l.valor) }}" required>
         </div>
-        <div class="col-6 col-md-3">
-            <div class="form-group">
-                <label>Pessoa</label>
-                <select name="pessoa_id">
-                    <option value="" {% if l.pessoa_id is none %}selected{% endif %}>(Nosso)</option>
-                    {% for p in pessoas %}
-                        <option value="{{ p.id }}" {% if p.id == l.pessoa_id %}selected{% endif %}>{{ p.nome }}</option>
-                    {% endfor %}
-                </select>
-            </div>
+        <div class="form-group">
+            <label>Pessoa</label>
+            <select name="pessoa_id">
+                <option value="" {% if l.pessoa_id is none %}selected{% endif %}>(Nosso)</option>
+                {% for p in pessoas %}
+                <option value="{{ p.id }}" {% if p.id == l.pessoa_id %}selected{% endif %}>{{ p.nome }}</option>
+                {% endfor %}
+            </select>
         </div>
-        <div class="col-12 col-md-4">
-            <div class="form-group">
-                <label>Categoria</label>
-                {{ select_categoria('categoria_id', l.categoria_id) }}
-            </div>
+        <div class="form-group">
+            <label>Categoria</label>
+            {{ select_categoria('categoria_id', l.categoria_id) }}
         </div>
-        <div class="col-6 col-md-2">
-            <div class="form-group">
-                <label>Competência (mês)</label>
-                <select name="mes_competencia" required>
-                    {% for m in range(1, 13) %}
-                        <option value="{{ m }}" {% if m == l.mes_ref %}selected{% endif %}>{{ "%02d"|format(m) }} - {{ meses[m] }}</option>
-                    {% endfor %}
-                </select>
-            </div>
+        <div class="form-group">
+            <label>Competência (mês)</label>
+            {{ ui.select_mes('mes_competencia', l.mes_ref) }}
         </div>
-        <div class="col-6 col-md-2">
-            <div class="form-group">
-                <label>Competência (ano)</label>
-                <select name="ano_competencia" required>
-                    {% for a in anos_competencia %}
-                        <option value="{{ a }}" {% if a == l.ano_ref %}selected{% endif %}>{{ a }}</option>
-                    {% endfor %}
-                </select>
-                {% if l.tipo == 'parcelado' %}
-                <small class="form-text text-muted">
-                    Parcela desta competência: <strong>{{ l.parcela_exibicao }}/{{ l.total_parcelas }}</strong>.
-                    {% set parcela_corrente = [l.parcela_atual|int, l.total_parcelas|int]|min %}
-                    {% if parcela_corrente != l.parcela_exibicao|int %}
-                    Andamento do plano: parcela {{ parcela_corrente }}/{{ l.total_parcelas }}.
-                    {% endif %}
-                </small>
+        <div class="form-group">
+            <label>Competência (ano)</label>
+            <select name="ano_competencia" required>
+                {% for a in anos_competencia %}
+                <option value="{{ a }}" {% if a == l.ano_ref %}selected{% endif %}>{{ a }}</option>
+                {% endfor %}
+            </select>
+            {% if l.tipo == 'parcelado' %}
+            <small>
+                Parcela desta competência: <strong>{{ l.parcela_exibicao }}/{{ l.total_parcelas }}</strong>.
+                {% set parcela_corrente = [l.parcela_atual|int, l.total_parcelas|int]|min %}
+                {% if parcela_corrente != l.parcela_exibicao|int %}
+                Andamento do plano: parcela {{ parcela_corrente }}/{{ l.total_parcelas }}.
                 {% endif %}
-            </div>
+            </small>
+            {% endif %}
         </div>
         {% if l.tipo == 'parcelado' %}
         {% set parcela_corrente_salvar = [l.parcela_atual|int, l.total_parcelas|int]|min %}
         {% set parcela_corrente_salvar = [parcela_corrente_salvar, 1]|max %}
         <input type="hidden" name="parcela_atual" value="{{ parcela_corrente_salvar }}">
         <input type="hidden" name="parcela_exibicao" value="{{ l.parcela_exibicao }}">
-        <div class="col-6 col-md-2">
-            <div class="form-group">
-                <label>Total de parcelas</label>
-                <input type="number" name="total_parcelas" min="1" max="120" value="{{ l.total_parcelas }}" required>
-            </div>
+        <div class="form-group">
+            <label>Total de parcelas</label>
+            <input type="number" name="total_parcelas" min="1" max="120" value="{{ l.total_parcelas }}" required>
         </div>
         {% endif %}
-        <div class="col-12 form-action-col">
-            <button type="submit" class="btn btn-primary">Salvar alterações</button>
-        </div>
+        <button type="submit" class="btn btn-primary full">Salvar alterações</button>
     </div>
+</form>
+<form method="POST" data-confirm="Excluir este lançamento?{% if l.tipo == 'parcelado' %} Todas as parcelas serão removidas.{% endif %}">
+    {{ cartao_retorno_lancamentos() }}
+    <input type="hidden" name="action" value="excluir_lancamento">
+    <input type="hidden" name="tipo" value="{{ l.tipo }}">
+    <input type="hidden" name="lancamento_id" value="{{ l.id }}">
+    <button type="submit" class="text-btn danger">Excluir lançamento</button>
 </form>
 {% endmacro %}
 
-<ul class="nav nav-tabs cartao-tabs" role="tablist">
+{% block content %}
+{% set limite_total = (cfg.limite_total or 0)|float %}
+{% set usado = info['total_geral']|float %}
+{% set pct = (usado / limite_total * 100) if limite_total > 0 else 0 %}
+<h1 class="sr-only">Cartão de crédito</h1>
+
+<ul class="nav nav-tabs" role="tablist">
     <li class="nav-item">
-        <a class="nav-link {% if aba_ativa == 'principal' %}active{% endif %}" data-toggle="tab" href="#tab-cartao-principal" role="tab">Cartão de Crédito</a>
+        <a class="nav-link {% if aba_ativa == 'principal' %}active{% endif %}" data-toggle="tab" href="#tab-cartao-principal" role="tab">Fatura</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if aba_ativa == 'lancamentos' %}active{% endif %}" href="{{ url_cartao_lancamentos(mes_lancamento_exibicao, ano_lancamento_exibicao) }}">Lançamentos</a>
     </li>
     <li class="nav-item">
         <a class="nav-link {% if aba_ativa == 'categorias' %}active{% endif %}" data-toggle="tab" href="#tab-cartao-categorias" role="tab">Categorias</a>
     </li>
-    <li class="nav-item">
-        <a class="nav-link {% if aba_ativa == 'lancamentos' %}active{% endif %}" href="{{ url_for('cartao', aba='lancamentos', mes_fatura=mes_fatura_exibicao, ano_fatura=ano_fatura_exibicao, mes_lancamento=mes_lancamento_exibicao, ano_lancamento=ano_lancamento_exibicao) }}">Todos os lançamentos</a>
-    </li>
 </ul>
 
-<div class="tab-content cartao-tab-content">
+<div class="tab-content">
 <div class="tab-pane fade {% if aba_ativa == 'principal' %}show active{% endif %}" id="tab-cartao-principal" role="tabpanel">
+    {{ ui.month_nav('cartao', mes_fatura_exibicao, ano_fatura_exibicao, mes_nome='mes_fatura', ano_nome='ano_fatura', atual=exibindo_fatura_aberta, atual_texto='em aberto') }}
 
-<!-- Configuração -->
-<section class="cartao-section cartao-section-config">
-<div class="section-title">Configuração do Cartão</div>
-<form method="POST">
-    {{ cartao_retorno_principal() }}
-    <input type="hidden" name="action" value="config">
-    <div class="row form-row">
-        <div class="col-3">
-            <div class="form-group">
-                <label>Limite total (R$)</label>
-                <input type="text" class="money-input" inputmode="numeric" autocomplete="off" name="limite" step="100" min="0" value="{{ cfg.limite_total or 0 }}">
+    <div class="columns">
+        <div>
+            <div class="wallet">
+                <a class="ccard-back" href="{{ url_for('cartao', mes_fatura=mes_fatura_proxima, ano_fatura=ano_fatura_proxima) }}">
+                    <span>Próxima fatura</span><span class="hero-pill">{{ meses_nomes[mes_fatura_proxima] }}</span>
+                </a>
+                <section class="ccard">
+                    <div class="ccard-top">
+                        <span class="ccard-name">Meu cartão</span>
+                        <span class="hero-pill">{% if cfg.fatura_paga %}Paga{% else %}Pendente{% endif %}</span>
+                    </div>
+                    <div>
+                        <div>Fatura de {{ meses_nomes[mes_fatura_exibicao]|lower }} · vence dia {{ cfg.dia_vencimento }}</div>
+                        <div class="big">{{ ui.brl(info['total_geral']) }}</div>
+                    </div>
+                    <button type="button" class="ccard-gear" data-toggle="modal" data-target="#config-cartao" aria-label="Configurar cartão">{{ ui.icon('gear') }}</button>
+                </section>
             </div>
-        </div>
-        <div class="col-3">
-            <div class="form-group">
-                <label>Dia de fechamento</label>
-                <input type="number" name="dia_fechamento" min="1" max="31" value="{{ cfg.dia_fechamento }}">
-            </div>
-        </div>
-        <div class="col-3">
-            <div class="form-group">
-                <label>Dia de vencimento</label>
-                <input type="number" name="dia_vencimento" min="1" max="31" value="{{ cfg.dia_vencimento }}">
-            </div>
-        </div>
-        <div class="col-3 form-action-col">
-            <button type="submit" class="btn btn-primary">Salvar configuração</button>
-        </div>
-    </div>
-</form>
-</section>
+            <p class="hint">
+                {% if exibindo_fatura_aberta %}Toque no cartão de trás para ver a próxima fatura.
+                {% else %}<a href="{{ url_for('cartao') }}">Voltar para a fatura em aberto ({{ meses_nomes[mes_fatura_aberta] }}/{{ ano_fatura_aberta }})</a>{% endif %}
+            </p>
 
-<div class="cartao-section-divider"></div>
+            <div class="pair" style="margin-top: 1rem;">
+                <button type="button" class="btn btn-surface" data-toggle="modal" data-target="#nova-compra">{{ ui.icon('plus') }} Nova compra</button>
+                <form method="POST">
+                    {{ cartao_retorno_principal() }}
+                    <input type="hidden" name="action" value="marcar_paga">
+                    <button type="submit" class="btn btn-surface btn-block">{{ ui.icon('check') }} Marcar paga</button>
+                </form>
+            </div>
+            {% if cfg.fatura_paga %}
+            <form method="POST" style="text-align: center; margin-top: 0.4rem;">
+                {{ cartao_retorno_principal() }}
+                <input type="hidden" name="action" value="reabrir">
+                <button type="submit" class="text-btn">Reabrir fatura (desfazer)</button>
+            </form>
+            {% endif %}
+        </div>
 
-<!-- Fatura Atual -->
-<section class="cartao-section cartao-section-fatura">
-<div class="section-title">Fatura</div>
-<form method="GET" style="margin: 0 0 0.85rem;">
-    <div class="row form-row" style="align-items: end;">
-        <div class="col-3">
-            <div class="form-group">
-                <label>Competência (mês)</label>
-                <select name="mes_fatura">
-                    {% for m in range(1, 13) %}
-                        <option value="{{ m }}" {% if m == mes_fatura_exibicao %}selected{% endif %}>{{ "%02d"|format(m) }} - {{ meses[m] }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-        </div>
-        <div class="col-2">
-            <div class="form-group">
-                <label>Competência (ano)</label>
-                <select name="ano_fatura">
-                    {% for a in anos_competencia %}
-                        <option value="{{ a }}" {% if a == ano_fatura_exibicao %}selected{% endif %}>{{ a }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-        </div>
-        <div class="col-2 form-action-col">
-            <button type="submit" class="btn btn-primary btn-sm">Aplicar</button>
-        </div>
-    </div>
-</form>
-<div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin: -0.2rem 0 0.75rem;">
-    <a class="btn btn-secondary btn-sm" href="{{ url_for('cartao', mes_fatura=mes_fatura_anterior, ano_fatura=ano_fatura_anterior) }}">Mês anterior</a>
-    {% if not exibindo_fatura_aberta %}
-    <a class="btn btn-primary btn-sm" href="{{ url_for('cartao') }}">Voltar para a fatura em aberto</a>
-    {% endif %}
-    <a class="btn btn-secondary btn-sm" href="{{ url_for('cartao', mes_fatura=mes_fatura_proxima, ano_fatura=ano_fatura_proxima) }}">Próximo mês</a>
-</div>
-<div style="margin: 0 0 0.55rem; font-size: 1rem; font-weight: 700; color: #2d3748;">
-    Competência exibida: {{ "%02d"|format(mes_fatura_exibicao) }}/{{ ano_fatura_exibicao }} - {{ meses[mes_fatura_exibicao] }}
-</div>
-{% if exibindo_fatura_aberta %}
-<div style="margin: -0.15rem 0 0.55rem; font-size: 0.92rem; color: #475569;">
-    Esta é a fatura em aberto no momento.
-</div>
-{% else %}
-<div style="margin: -0.15rem 0 0.55rem; font-size: 0.92rem; color: #475569;">
-    Fatura em aberto: {{ "%02d"|format(mes_fatura_aberta) }}/{{ ano_fatura_aberta }} - {{ meses[mes_fatura_aberta] }}
-</div>
-{% endif %}
-<div style="margin: -0.35rem 0 0.55rem; font-size: 0.98rem; font-weight: 600; color: #2d3748;">
-    Status: <span style="color: {% if cfg.fatura_paga %}#16a34a{% else %}#dc2626{% endif %};">
-        {% if cfg.fatura_paga %}Pago{% else %}Pendente{% endif %}
-    </span>
-</div>
-<div class="row cartao-totais">
-    <div class="col-3">
-        <div class="metric-container">
-            <div class="card-title">Total meu</div>
-            <div class="card-value" style="color: #1e3a8a;">R$ {{ "{:,.2f}".format(info['total_meu']) }}</div>
-        </div>
-    </div>
-    <div class="col-3">
-        <div class="metric-container">
-            <div class="card-title">Total terceiros</div>
-            <div class="card-value" style="color: #1e3a8a;">R$ {{ "{:,.2f}".format(info['total_terceiros']) }}</div>
-        </div>
-    </div>
-    <div class="col-3">
-        <div class="metric-container">
-            <div class="card-title">Total geral</div>
-            <div class="card-value" style="color: #1e3a8a;">R$ {{ "{:,.2f}".format(info['total_geral']) }}</div>
-        </div>
-    </div>
-</div>
+        <div class="stack">
+            <section class="panel">
+                <div class="panel-head"><h2>Limite</h2><span class="muted small-text">{{ "%.0f"|format(pct) }}% usado</span></div>
+                <div class="bar orange"><span style="width: {{ [[pct, 0]|max, 100]|min }}%"></span></div>
+                <dl class="facts">
+                    <div><dt>Usado</dt><dd>{{ ui.brl(usado) }}</dd></div>
+                    <div><dt>Disponível</dt><dd {% if limite_total < usado %}class="neg"{% endif %}>{{ ui.brl(limite_total - usado) }}</dd></div>
+                    <div><dt>Total</dt><dd>{{ ui.brl(limite_total) }}</dd></div>
+                </dl>
+                <dl class="facts">
+                    <div><dt>Fecha</dt><dd>Dia {{ cfg.dia_fechamento }}</dd></div>
+                    <div><dt>Vence</dt><dd>Dia {{ cfg.dia_vencimento }}</dd></div>
+                    <div><dt>Melhor dia</dt><dd>Dia {{ 1 if cfg.dia_fechamento >= 31 else cfg.dia_fechamento + 1 }}</dd></div>
+                </dl>
+                <dl class="facts">
+                    <div><dt>Total meu</dt><dd>{{ ui.brl(info['total_meu']) }}</dd></div>
+                    <div><dt>Terceiros</dt><dd>{{ ui.brl(info['total_terceiros']) }}</dd></div>
+                    <div><dt>Total geral</dt><dd>{{ ui.brl(info['total_geral']) }}</dd></div>
+                </dl>
+            </section>
 
-<div class="cartao-actions">
-    <form method="POST">
-        {{ cartao_retorno_principal() }}
-        <input type="hidden" name="action" value="marcar_paga">
-        <button type="submit" class="btn btn-success btn-sm">Marcar Fatura como Paga</button>
-    </form>
-    <form method="POST">
-        {{ cartao_retorno_principal() }}
-        <input type="hidden" name="action" value="reabrir">
-        <button type="submit" class="btn btn-secondary btn-sm">Reabrir fatura (desfazer)</button>
-    </form>
-</div>
-</section>
-
-<div class="cartao-section-divider"></div>
-
-<!-- Nova Compra -->
-<section class="cartao-section cartao-section-compra">
-<div class="section-title">Nova Compra no Cartão</div>
-<form method="POST">
-    {{ cartao_retorno_principal() }}
-    <input type="hidden" name="action" value="compra">
-    <div class="form-group">
-        <label>Descrição</label>
-        <input type="text" name="descricao" required>
-    </div>
-    <div class="row">
-        <div class="col-3">
-            <div class="form-group">
-                <label id="label_valor_compra">Valor total (R$)</label>
-                <input type="text" class="money-input" inputmode="numeric" autocomplete="off" name="valor" step="10" min="0" required>
-            </div>
-        </div>
-        <div class="col-3">
-            <div class="form-group">
-                <label>Pessoa (opcional)</label>
-                <select name="pessoa_id">
-                    <option value="">(Nosso)</option>
-                    {% for p in pessoas %}
-                        <option value="{{ p.id }}">{{ p.nome }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-        </div>
-        <div class="col-3">
-            <div class="form-group">
-                <label>Categoria</label>
-                {{ select_categoria('categoria_id') }}
-            </div>
-        </div>
-        <div class="col-3">
-            <div class="form-group">
-                <label>Tipo</label>
-                <select name="tipo" id="tipo_compra" onchange="toggleParcelas()">
-                    <option value="avista">À vista</option>
-                    <option value="parcelado">Parcelado</option>
-                </select>
-            </div>
-        </div>
-        <div class="col-3">
-            <div class="form-group">
-                <label>Nº de parcelas</label>
-                <input type="number" name="total_parcelas" id="total_parcelas" min="1" value="1">
-            </div>
-        </div>
-        <div class="col-3">
-            <div class="form-group">
-                <label>Tipo de valor</label>
-                <select name="modo_valor" id="modo_valor" onchange="toggleParcelas()">
-                    <option value="total">Valor total</option>
-                    <option value="parcela">Valor da parcela</option>
-                </select>
-            </div>
-        </div>
-        <div class="col-3">
-            <div class="form-group">
-                <label>Parcela atual</label>
-                <input type="number" name="parcela_atual" id="parcela_atual" min="1" value="1">
-            </div>
-        </div>
-        <div class="col-3">
-            <div class="form-group">
-                <label>Competência (mês)</label>
-                <select name="mes_competencia" required>
-                    {% for m in range(1, 13) %}
-                        <option value="{{ m }}" {% if m == mes_comp_padrao %}selected{% endif %}>{{ "%02d"|format(m) }} - {{ meses[m] }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-        </div>
-        <div class="col-2">
-            <div class="form-group">
-                <label>Competência (ano)</label>
-                <select name="ano_competencia" required>
-                    {% for a in anos_competencia %}
-                        <option value="{{ a }}" {% if a == ano_comp_padrao %}selected{% endif %}>{{ a }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-        </div>
-    </div>
-    <button type="submit" class="btn btn-primary">Registrar compra</button>
-</form>
-</section>
-
-</div>
-
-<div class="tab-pane fade {% if aba_ativa == 'categorias' %}show active{% endif %}" id="tab-cartao-categorias" role="tabpanel">
-    <section class="cartao-section cartao-section-categorias">
-        <div class="section-title">Nova categoria</div>
-        <form method="POST" class="compact-person-form" style="margin-bottom: 1rem;">
-            {{ cartao_retorno_categorias() }}
-            <input type="hidden" name="action" value="nova_categoria">
-            <div class="row form-row">
-                <div class="col-4">
-                    <div class="form-group">
-                        <label>Nome da categoria</label>
-                        <input type="text" name="nome" required placeholder="Ex.: Alimentação">
+            {% set parcelas_mes = lancamentos_todos|selectattr('tipo', 'equalto', 'parcelado')|selectattr('mes_ref', 'equalto', mes_fatura_exibicao)|selectattr('ano_ref', 'equalto', ano_fatura_exibicao)|list %}
+            <section class="panel">
+                <div class="panel-head"><h2>{{ parcelas_mes|length }} {% if parcelas_mes|length == 1 %}parcelamento{% else %}parcelamentos{% endif %} no mês</h2>{{ ui.icon('calendar') }}</div>
+                {% for l in parcelas_mes %}
+                <div class="item">
+                    <div class="item-main">
+                        <div class="item-body">
+                            <div class="item-title">{{ l.descricao }}</div>
+                            <div class="item-meta">parcela {{ l.parcela_exibicao }} de {{ l.total_parcelas }}{% if l.pessoa_id %} · {{ l.pessoa_nome }}{% endif %}</div>
+                        </div>
+                        <div class="item-side"><span class="item-value">{{ ui.brl(l.valor) }}</span><span class="muted small-text">/mês</span></div>
                     </div>
                 </div>
-                <div class="col-2 form-action-col">
-                    <button type="submit" class="btn btn-primary">Cadastrar categoria</button>
-                </div>
-            </div>
-        </form>
-
-        <div class="section-title">Categorias cadastradas</div>
-        {% if categorias %}
-        <div class="table table-blue">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Nome</th>
-                        <th>Ações</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for cat in categorias %}
-                    <tr>
-                        <td>{{ cat.nome }}</td>
-                        <td>
-                            <button class="btn btn-warning btn-sm" type="button" data-toggle="collapse" data-target="#editar-categoria-{{ cat.id }}" title="Editar">&#9998;</button>
-                            <form method="POST" style="display:inline;">
-                                {{ cartao_retorno_categorias() }}
-                                <input type="hidden" name="action" value="excluir_categoria">
-                                <input type="hidden" name="categoria_id" value="{{ cat.id }}">
-                                <button type="submit" class="btn btn-danger btn-sm" title="Excluir" onclick="return confirm('Excluir esta categoria? Os lançamentos ficarão sem categoria.');">&#128465;</button>
-                            </form>
-                        </td>
-                    </tr>
-                    <tr class="collapse" id="editar-categoria-{{ cat.id }}">
-                        <td colspan="2">
-                            <form method="POST" class="p-3 border rounded bg-light mb-2">
-                                {{ cartao_retorno_categorias() }}
-                                <input type="hidden" name="action" value="editar_categoria">
-                                <input type="hidden" name="categoria_id" value="{{ cat.id }}">
-                                <div class="form-group">
-                                    <label>Novo nome</label>
-                                    <input type="text" class="form-control" name="nome" value="{{ cat.nome }}" required>
-                                    <small class="form-text text-muted">
-                                        Todos os lançamentos (inclusive antigos) desta categoria passam a mostrar o nome novo no cartão e no dashboard.
-                                    </small>
-                                </div>
-                                <button type="submit" class="btn btn-primary btn-sm">Salvar</button>
-                            </form>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+                {% else %}
+                <p class="empty">Nenhuma parcela nesta fatura.</p>
+                {% endfor %}
+            </section>
         </div>
+    </div>
+</div>
+
+<div class="tab-pane fade {% if aba_ativa == 'lancamentos' %}show active{% endif %}" id="tab-cartao-lancamentos" role="tabpanel">
+    <section class="panel" data-filter>
+        <div class="panel-head">
+            <h2>Lançamentos</h2>
+            <button type="button" class="chip" data-toggle="modal" data-target="#nova-compra">{{ ui.icon('plus') }} Nova</button>
+        </div>
+        {% if grupo_lancamentos_ativo %}
+        {# A lista vem do mês mais novo para o mais antigo: a seta esquerda volta no tempo. #}
+        <div class="month-nav">
+            {% if competencia_lanc_proxima %}
+            <a class="month-arrow" aria-label="Mês anterior com lançamentos" href="{{ url_cartao_lancamentos(competencia_lanc_proxima.chave[1], competencia_lanc_proxima.chave[0]) }}">{{ ui.icon('left') }}</a>
+            {% endif %}
+            <div class="form-group" style="flex: 1 1 auto;">
+                <select aria-label="Competência" onchange="if (this.value) window.location.href = this.value;">
+                    {% for grupo in lancamentos_por_competencia %}
+                    <option value="{{ url_cartao_lancamentos(grupo.chave[1], grupo.chave[0]) }}" {% if grupo.chave == (ano_lancamento_exibicao, mes_lancamento_exibicao) %}selected{% endif %}>{{ meses_nomes[grupo.chave[1]] }}/{{ grupo.chave[0] }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% if competencia_lanc_anterior %}
+            <a class="month-arrow" aria-label="Próximo mês com lançamentos" href="{{ url_cartao_lancamentos(competencia_lanc_anterior.chave[1], competencia_lanc_anterior.chave[0]) }}">{{ ui.icon('right') }}</a>
+            {% endif %}
+        </div>
+
+        <div class="caption">Total do mês</div>
+        <div class="big neg">{{ ui.brl(grupo_lancamentos_ativo.lancamentos|sum(attribute='valor')) }}</div>
+
+        <div class="tools">
+            <div class="search">{{ ui.icon('search') }}<input type="search" data-filter-text placeholder="Buscar lançamento…" aria-label="Buscar lançamento"></div>
+            {% for campo, rotulo in [('categoria', 'Categoria'), ('pessoa', 'Pessoa')] %}
+            <a class="chip {% if sort_by == campo %}on{% endif %}" title="Ordenar por {{ rotulo|lower }}" href="{{ url_for('cartao', aba='lancamentos', mes_fatura=mes_fatura_exibicao, ano_fatura=ano_fatura_exibicao, mes_lancamento=mes_lancamento_exibicao, ano_lancamento=ano_lancamento_exibicao, sort_by=campo, sort_dir='desc' if sort_by == campo and sort_dir == 'asc' else 'asc') }}">{{ rotulo }} {% if sort_by == campo and sort_dir == 'desc' %}↓{% else %}↑{% endif %}</a>
+            {% endfor %}
+        </div>
+
+        {% for l in grupo_lancamentos_ativo.lancamentos %}
+        <article class="item" id="lancamento-{{ l.ui_key }}" data-search="{{ l.descricao }} {{ l.categoria_nome or '' }} {{ l.pessoa_nome }}">
+            <div class="item-main">
+                <div class="item-body">
+                    <div class="item-title">{{ l.descricao }}
+                        <button type="button" class="edit-btn" data-toggle="collapse" data-target="#editar-cartao-{{ l.ui_key }}" aria-expanded="false" aria-controls="editar-cartao-{{ l.ui_key }}" aria-label="Editar {{ l.descricao }}">{{ ui.icon('pencil') }}</button>
+                    </div>
+                    <div class="item-meta">{{ l.categoria_nome or 'Sem categoria' }} · {{ l.pessoa_nome }}</div>
+                    <div class="item-tags">
+                        {% if l.tipo == 'avista' %}<span class="badge-soft blue">À vista</span>
+                        {% else %}<span class="badge-soft amber">Parcela {{ l.parcelas_label }}</span>{% endif %}
+                    </div>
+                </div>
+                <div class="item-side"><span class="item-value">{{ ui.brl(l.valor) }}</span></div>
+            </div>
+            <div class="collapse" id="editar-cartao-{{ l.ui_key }}"><div class="edit-panel">{{ form_editar_lancamento(l) }}</div></div>
+        </article>
+        {% endfor %}
+        <p class="empty" data-filter-empty hidden>Nada encontrado nessa busca.</p>
         {% else %}
-        <p>Nenhuma categoria cadastrada. Crie a primeira acima ou elas serão criadas ao cadastrar compras.</p>
+        <p class="empty">Nenhum lançamento ainda. Use “Nova” para registrar a primeira compra.</p>
         {% endif %}
     </section>
 </div>
 
-<div class="tab-pane fade {% if aba_ativa == 'lancamentos' %}show active{% endif %}" id="tab-cartao-lancamentos" role="tabpanel">
-    <section class="cartao-section cartao-section-lancamentos">
-    <div class="section-title">Todos os lançamentos</div>
-    {% if lancamentos_por_competencia and grupo_lancamentos_ativo %}
-    <div class="lancamentos-comp-nav">
-        <div class="lancamentos-comp-nav-mobile">
-            {% if competencia_lanc_anterior %}
-            <a class="btn btn-outline-primary btn-sm lancamentos-comp-arrow" href="{{ url_cartao_lancamentos(competencia_lanc_anterior.chave[1], competencia_lanc_anterior.chave[0]) }}" title="Competência anterior">&#8249;</a>
-            {% else %}
-            <span class="btn btn-outline-secondary btn-sm lancamentos-comp-arrow disabled" aria-hidden="true">&#8249;</span>
-            {% endif %}
-            <select class="lancamentos-comp-select" aria-label="Competência" onchange="if (this.value) window.location.href = this.value;">
-                {% for grupo in lancamentos_por_competencia %}
-                <option value="{{ url_cartao_lancamentos(grupo.chave[1], grupo.chave[0]) }}" {% if grupo.chave == (ano_lancamento_exibicao, mes_lancamento_exibicao) %}selected{% endif %}>{{ grupo.titulo }}</option>
-                {% endfor %}
-            </select>
-            {% if competencia_lanc_proxima %}
-            <a class="btn btn-outline-primary btn-sm lancamentos-comp-arrow" href="{{ url_cartao_lancamentos(competencia_lanc_proxima.chave[1], competencia_lanc_proxima.chave[0]) }}" title="Próxima competência">&#8250;</a>
-            {% else %}
-            <span class="btn btn-outline-secondary btn-sm lancamentos-comp-arrow disabled" aria-hidden="true">&#8250;</span>
-            {% endif %}
+<div class="tab-pane fade {% if aba_ativa == 'categorias' %}show active{% endif %}" id="tab-cartao-categorias" role="tabpanel">
+    <section class="panel">
+        <div class="panel-head">
+            <h2>Categorias</h2>
+            <button type="button" class="chip" data-toggle="modal" data-target="#nova-categoria">{{ ui.icon('plus') }} Nova</button>
         </div>
-        <ul class="nav nav-tabs cartao-tabs lancamentos-comp-tabs-desktop" role="tablist">
-            {% for grupo in lancamentos_por_competencia %}
-            <li class="nav-item">
-                <a class="nav-link {% if grupo.chave == (ano_lancamento_exibicao, mes_lancamento_exibicao) %}active{% endif %}" href="{{ url_cartao_lancamentos(grupo.chave[1], grupo.chave[0]) }}">
-                    {{ grupo.titulo }}
-                </a>
-            </li>
-            {% endfor %}
-        </ul>
-    </div>
-
-    <div class="lancamentos-comp-header">
-        <h3 class="lancamentos-comp-titulo">{{ grupo_lancamentos_ativo.titulo }}</h3>
-        <div class="lancamentos-comp-header-acoes">
-            <a class="lancamentos-sort-link" href="{{ url_for('cartao', aba='lancamentos', mes_fatura=mes_fatura_exibicao, ano_fatura=ano_fatura_exibicao, mes_lancamento=mes_lancamento_exibicao, ano_lancamento=ano_lancamento_exibicao, sort_by='categoria', sort_dir='desc' if sort_by == 'categoria' and sort_dir == 'asc' else 'asc') }}">
-                Ordenar por categoria {% if sort_by == 'categoria' %}{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}
-            </a>
-            <a class="lancamentos-sort-link" href="{{ url_for('cartao', aba='lancamentos', mes_fatura=mes_fatura_exibicao, ano_fatura=ano_fatura_exibicao, mes_lancamento=mes_lancamento_exibicao, ano_lancamento=ano_lancamento_exibicao, sort_by='pessoa', sort_dir='desc' if sort_by == 'pessoa' and sort_dir == 'asc' else 'asc') }}">
-                Ordenar por pessoa {% if sort_by == 'pessoa' %}{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}
-            </a>
-        </div>
-    </div>
-
-    <div class="lancamentos-list">
-        {% for l in grupo_lancamentos_ativo.lancamentos %}
-        <article class="lancamento-card" id="lancamento-{{ l.ui_key }}">
-            <div class="lancamento-card-top">
-                <div class="lancamento-card-main">
-                    <span class="lancamento-tipo-badge {% if l.tipo == 'avista' %}tipo-avista{% else %}tipo-parcelado{% endif %}">
-                        {% if l.tipo == 'avista' %}À vista{% else %}Parcelado{% endif %}
-                    </span>
-                    <h4 class="lancamento-descricao">{{ l.descricao }}</h4>
-                    <p class="lancamento-valor">R$ {{ "{:,.2f}".format(l.valor) }}</p>
-                </div>
-                <div class="lancamento-card-acoes">
-                    <button
-                        type="button"
-                        class="btn btn-warning btn-sm"
-                        data-toggle="collapse"
-                        data-target="#editar-cartao-{{ l.ui_key }}"
-                        aria-expanded="false"
-                        aria-controls="editar-cartao-{{ l.ui_key }}">
-                        Editar
-                    </button>
-                    <form method="POST" class="lancamento-excluir-form" onsubmit="return confirm('Excluir este lançamento?');">
-                        {{ cartao_retorno_lancamentos() }}
-                        <input type="hidden" name="action" value="excluir_lancamento">
-                        <input type="hidden" name="tipo" value="{{ l.tipo }}">
-                        <input type="hidden" name="lancamento_id" value="{{ l.id }}">
-                        <button type="submit" class="btn btn-danger btn-sm">Excluir</button>
+        {% for cat in categorias %}
+        <div class="item" id="categoria-{{ cat.id }}">
+            <div class="item-main">
+                <span class="avatar c{{ loop.index0 % 4 + 1 }}" aria-hidden="true">{{ ui.icon('tag') }}</span>
+                <div class="item-body"><div class="item-title">{{ cat.nome }}</div></div>
+                <button class="edit-btn" type="button" data-toggle="collapse" data-target="#editar-categoria-{{ cat.id }}" aria-expanded="false" aria-controls="editar-categoria-{{ cat.id }}" aria-label="Editar {{ cat.nome }}">{{ ui.icon('pencil') }}</button>
+            </div>
+            <div class="collapse" id="editar-categoria-{{ cat.id }}">
+                <div class="edit-panel">
+                    <form method="POST" class="stack-form">
+                        {{ cartao_retorno_categorias() }}
+                        <input type="hidden" name="action" value="editar_categoria">
+                        <input type="hidden" name="categoria_id" value="{{ cat.id }}">
+                        <div class="form-group">
+                            <label>Novo nome</label>
+                            <input type="text" name="nome" value="{{ cat.nome }}" required>
+                            <small>Todos os lançamentos desta categoria, inclusive os antigos, passam a mostrar o nome novo.</small>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Salvar</button>
+                    </form>
+                    <form method="POST" data-confirm="Excluir esta categoria? Os lançamentos ficarão sem categoria.">
+                        {{ cartao_retorno_categorias() }}
+                        <input type="hidden" name="action" value="excluir_categoria">
+                        <input type="hidden" name="categoria_id" value="{{ cat.id }}">
+                        <button type="submit" class="text-btn danger">Excluir categoria</button>
                     </form>
                 </div>
             </div>
-            <dl class="lancamento-meta">
-                <div><dt>Categoria</dt><dd>{{ l.categoria_nome or '—' }}</dd></div>
-                <div><dt>Pessoa</dt><dd>{{ l.pessoa_nome }}</dd></div>
-                <div><dt>Parcelas</dt><dd>{{ l.parcelas_label }}</dd></div>
-                <div><dt>Competência</dt><dd>{{ l.periodo }}</dd></div>
-            </dl>
-            <div class="collapse lancamento-edit-panel" id="editar-cartao-{{ l.ui_key }}">
-                {{ form_editar_lancamento(l) }}
-            </div>
-        </article>
+        </div>
         {% else %}
-        <p class="lancamentos-vazio">Nenhum lançamento nesta competência.</p>
+        <p class="empty">Nenhuma categoria cadastrada.</p>
         {% endfor %}
-    </div>
-    {% elif lancamentos_por_competencia %}
-    <p>Selecione uma competência acima.</p>
-    {% else %}
-    <p>Nenhum lançamento encontrado.</p>
-    {% endif %}
     </section>
 </div>
 </div>
+{% endblock %}
 
+{% block modals %}
+{% call ui.modal('config-cartao', 'Configurar cartão') %}
+<form method="POST">
+    {{ cartao_retorno_principal() }}
+    <input type="hidden" name="action" value="config">
+    <div class="fgrid">
+        <div class="form-group full">
+            <label>Limite total (R$)</label>
+            <input type="text" class="money-input" inputmode="numeric" autocomplete="off" name="limite" value="{{ '%.2f'|format(cfg.limite_total or 0) }}">
+        </div>
+        <div class="form-group">
+            <label>Dia de fechamento</label>
+            <input type="number" name="dia_fechamento" min="1" max="31" value="{{ cfg.dia_fechamento }}" required>
+        </div>
+        <div class="form-group">
+            <label>Dia de vencimento</label>
+            <input type="number" name="dia_vencimento" min="1" max="31" value="{{ cfg.dia_vencimento }}" required>
+        </div>
+        <button type="submit" class="btn btn-primary full">Salvar configuração</button>
+    </div>
+</form>
+{% endcall %}
+
+{% call ui.modal('nova-categoria', 'Nova categoria') %}
+<form method="POST" class="stack-form">
+    {{ cartao_retorno_categorias() }}
+    <input type="hidden" name="action" value="nova_categoria">
+    <div class="form-group">
+        <label>Nome da categoria</label>
+        <input type="text" name="nome" required placeholder="Ex.: Alimentação">
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">Cadastrar categoria</button>
+</form>
+{% endcall %}
+
+{% call ui.modal('nova-compra', 'Nova compra no cartão') %}
+<form method="POST">
+    {{ cartao_retorno_principal() }}
+    <input type="hidden" name="action" value="compra">
+    <div class="fgrid">
+        <div class="form-group full">
+            <label>Descrição</label>
+            <input type="text" name="descricao" required>
+        </div>
+        <div class="form-group">
+            <label id="label_valor_compra">Valor total (R$)</label>
+            <input type="text" class="money-input" inputmode="numeric" autocomplete="off" name="valor" required>
+        </div>
+        <div class="form-group">
+            <label>Tipo</label>
+            <select name="tipo" id="tipo_compra" onchange="toggleParcelas()">
+                <option value="avista">À vista</option>
+                <option value="parcelado">Parcelado</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Categoria</label>
+            {{ select_categoria('categoria_id') }}
+        </div>
+        <div class="form-group">
+            <label>Pessoa (opcional)</label>
+            <select name="pessoa_id">
+                <option value="">(Nosso)</option>
+                {% for p in pessoas %}
+                <option value="{{ p.id }}">{{ p.nome }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group so-parcelado">
+            <label>Tipo de valor</label>
+            <select name="modo_valor" id="modo_valor" onchange="toggleParcelas()">
+                <option value="total">Valor total</option>
+                <option value="parcela">Valor da parcela</option>
+            </select>
+        </div>
+        <div class="form-group so-parcelado">
+            <label>Nº de parcelas</label>
+            <input type="number" name="total_parcelas" id="total_parcelas" min="1" value="1">
+        </div>
+        <div class="form-group so-parcelado full">
+            <label>Parcela atual</label>
+            <input type="number" name="parcela_atual" id="parcela_atual" min="1" value="1">
+        </div>
+        <div class="form-group">
+            <label>Competência (mês)</label>
+            {{ ui.select_mes('mes_competencia', mes_comp_padrao) }}
+        </div>
+        <div class="form-group">
+            <label>Competência (ano)</label>
+            <select name="ano_competencia" required>
+                {% for a in anos_competencia %}
+                <option value="{{ a }}" {% if a == ano_comp_padrao %}selected{% endif %}>{{ a }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary full">Registrar compra</button>
+    </div>
+</form>
+{% endcall %}
+{% endblock %}
+
+{% block extra_scripts %}
 <script>
 function toggleParcelas() {
     const tipo = document.getElementById('tipo_compra').value;
@@ -533,6 +426,7 @@ function toggleParcelas() {
     const parcelaAtual = document.getElementById('parcela_atual');
     const modoValor = document.getElementById('modo_valor');
     const labelValor = document.getElementById('label_valor_compra');
+    document.querySelectorAll('.so-parcelado').forEach(function (campo) { campo.hidden = tipo === 'avista'; });
     if (tipo === 'avista') {
         parcelas.value = 1;
         parcelas.disabled = true;

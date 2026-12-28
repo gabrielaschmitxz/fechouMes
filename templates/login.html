@@ -7,36 +7,15 @@
     <title>Login - Fechou Mês</title>
     {% include 'includes/pwa_head.html' %}
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <style>
-        .login-page {
-            min-height: 100vh;
-            min-height: 100dvh;
-            display: grid;
-            place-items: center;
-            background: linear-gradient(160deg, #e0ecff 0%, #f8fbff 45%, #eef6ff 100%);
-            padding: calc(1.2rem + env(safe-area-inset-top, 0px)) calc(1.2rem + env(safe-area-inset-right, 0px)) calc(1.2rem + env(safe-area-inset-bottom, 0px)) calc(1.2rem + env(safe-area-inset-left, 0px));
-        }
-        .login-card {
-            width: 100%;
-            max-width: 420px;
-            background: #fff;
-            border: 1px solid #dbe3f2;
-            border-top: 4px solid #1e3a8a;
-            border-radius: 12px;
-            box-shadow: 0 14px 30px rgba(30, 58, 138, 0.12);
-            padding: 1.4rem;
-        }
-        .login-card h1 {
-            font-size: 1.35rem;
-            color: #1e3a8a;
-            margin-bottom: 1rem;
-        }
-    </style>
 </head>
 <body>
     <div class="login-page">
         <div class="login-card">
-            <h1>Entrar no Fechou Mês</h1>
+            <div class="hero">
+                <div class="hero-tag">Controle financeiro</div>
+                <h1>Fechou Mês</h1>
+            </div>
+            <div class="panel">
 
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
@@ -48,17 +27,18 @@
                 {% endif %}
             {% endwith %}
 
-            <form method="POST">
+            <form method="POST" class="stack-form">
                 <div class="form-group">
-                    <label>Usuário</label>
-                    <input type="text" name="username" required autofocus>
+                    <label for="username">Usuário</label>
+                    <input type="text" id="username" autocomplete="username" name="username" required autofocus>
                 </div>
                 <div class="form-group">
-                    <label>Senha</label>
-                    <input type="password" name="password" required>
+                    <label for="password">Senha</label>
+                    <input type="password" id="password" autocomplete="current-password" name="password" required>
                 </div>
-                <button type="submit" class="btn btn-primary" style="width: 100%;">Entrar</button>
+                <button type="submit" class="btn btn-primary btn-block">Entrar</button>
             </form>
+            </div>
         </div>
     </div>
 </body>
