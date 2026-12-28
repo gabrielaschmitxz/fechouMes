@@ -1,126 +1,76 @@
 {% extends "base.html" %}
+{% import 'includes/ui.html' as ui with context %}
 
-{% block title %}Dashboard - Fechou Mês{% endblock %}
+{% block title %}Visão geral - Fechou Mês{% endblock %}
 
 {% block content %}
-<h1 style="text-align: center; color: #2d3748; margin-bottom: 2rem;">Dashboard</h1>
+{% set link_fatura = url_for('cartao', mes_fatura=mes_ref, ano_fatura=ano_ref) %}
+{% set link_lancamentos = url_for('cartao', aba='lancamentos', mes_fatura=mes_ref, ano_fatura=ano_ref, mes_lancamento=mes_ref, ano_lancamento=ano_ref) %}
+<h1 class="page-title" style="margin-bottom: 1.1rem;"><span id="saudacao">Olá</span>, <span style="text-transform: capitalize;">{{ session.get('username') }}</span></h1>
 
-<form method="GET" style="margin-bottom: 1.5rem;">
-    <div class="row form-row" style="align-items: end;">
-        <div class="col-3">
-            <div class="form-group">
-                <label>Competência (mês)</label>
-                <select name="mes">
-                    {% for m in range(1, 13) %}
-                        <option value="{{ m }}" {% if m == mes_ref %}selected{% endif %}>{{ "%02d"|format(m) }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-        </div>
-        <div class="col-2">
-            <div class="form-group">
-                <label>Competência (ano)</label>
-                <select name="ano">
-                    {% for a in anos_competencia %}
-                        <option value="{{ a }}" {% if a == ano_ref %}selected{% endif %}>{{ a }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-        </div>
-        <div class="col-2 form-action-col">
-            <button type="submit" class="btn btn-primary">Filtrar</button>
-        </div>
-    </div>
-</form>
+{{ ui.month_nav('dashboard', mes_ref, ano_ref, atual=exibindo_fatura_aberta, atual_texto='em aberto') }}
 
-<div class="section-title">RESUMO DA FATURA</div>
-<div class="row">
-    <div class="col-4">
-        <div class="metric-container metric-despesa">
-            <div class="card-title">Fatura atual</div>
-            <div class="card-value" style="color: #dc2626;">R$ {{ "{:,.2f}".format(fatura_info.total_geral) }}</div>
-            <div style="font-size: 0.85rem; color: #666; margin-top: 0.5rem;">
-                Competência: {{ "%02d"|format(fatura_info.mes_referencia) }}/{{ fatura_info.ano_referencia }}
+<div class="columns">
+    <div class="stack">
+        <section class="hero">
+            <div class="hero-top">
+                <span class="hero-tag">Cartão de crédito</span>
+                <span class="hero-pill">{{ "%.0f"|format(percentual_utilizado) }}% do limite</span>
             </div>
-        </div>
-    </div>
-    <div class="col-4">
-        <div class="metric-container metric-despesa">
-            <div class="card-title">Minhas compras</div>
-            <div class="card-value" style="color: #dc2626;">R$ {{ "{:,.2f}".format(fatura_info.total_meu) }}</div>
-            <div style="font-size: 0.85rem; color: #666; margin-top: 0.5rem;">
-                À vista: R$ {{ "{:,.2f}".format(fatura_info.avista_meu) }} | Parcelado: R$ {{ "{:,.2f}".format(fatura_info.parceladas_meu) }}
+            <div class="hero-label">Fatura de {{ meses_nomes[mes_ref]|lower }}</div>
+            <div class="big">{{ ui.brl(fatura_info.total_geral) }}</div>
+            <div class="hero-line"><span>Limite disponível</span><strong>{{ ui.brl(limite_disponivel) }}</strong></div>
+            <div class="hero-actions">
+                <a class="hero-btn" href="{{ link_fatura }}">{{ ui.icon('card') }} Ver fatura</a>
+                <a class="hero-btn" href="{{ link_lancamentos }}">{{ ui.icon('list') }} Lançamentos</a>
             </div>
-        </div>
+        </section>
+
+        <section class="panel link-list" aria-label="Divisão da fatura">
+            <a class="link-row" href="{{ link_lancamentos }}">
+                <span class="dot orange"></span>
+                <span class="grow">Minhas compras
+                    <small>À vista {{ ui.brl(fatura_info.avista_meu) }} · Parcelado {{ ui.brl(fatura_info.parceladas_meu) }}</small>
+                </span>
+                <strong>{{ ui.brl(fatura_info.total_meu) }}</strong>{{ ui.icon('right') }}
+            </a>
+            <a class="link-row" href="{{ url_for('pessoas', mes=mes_ref, ano=ano_ref) }}">
+                <span class="dot purple"></span>
+                <span class="grow">Compras de terceiros
+                    <small>À vista {{ ui.brl(fatura_info.avista_terceiros) }} · Parcelado {{ ui.brl(fatura_info.parceladas_terceiros) }}</small>
+                </span>
+                <strong>{{ ui.brl(fatura_info.total_terceiros) }}</strong>{{ ui.icon('right') }}
+            </a>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head"><h2>Limite</h2><span class="muted small-text">{{ "%.1f"|format(percentual_utilizado)|replace(".", ",") }}% usado</span></div>
+            <div class="bar orange"><span style="width: {{ [[percentual_utilizado, 0]|max, 100]|min }}%"></span></div>
+            <dl class="facts">
+                <div><dt>Usado</dt><dd>{{ ui.brl(fatura_info.total_geral) }}</dd></div>
+                <div><dt>Disponível</dt><dd {% if limite_disponivel < 0 %}class="neg"{% endif %}>{{ ui.brl(limite_disponivel) }}</dd></div>
+                <div><dt>Total</dt><dd>{{ ui.brl(limite_total) }}</dd></div>
+            </dl>
+        </section>
     </div>
-    <div class="col-4">
-        <div class="metric-container metric-terceiros">
-            <div class="card-title">Compras de terceiros</div>
-            <div class="card-value" style="color: #4facfe;">R$ {{ "{:,.2f}".format(fatura_info.total_terceiros) }}</div>
-            <div style="font-size: 0.85rem; color: #666; margin-top: 0.5rem;">
-                À vista: R$ {{ "{:,.2f}".format(fatura_info.avista_terceiros) }} | Parcelado: R$ {{ "{:,.2f}".format(fatura_info.parceladas_terceiros) }}
-            </div>
+
+    <section class="panel">
+        <div class="panel-head"><h2>Gastos por categoria</h2></div>
+        {% if gastos_categoria.categorias %}
+        <div class="dashboard-categorias-chart-wrap">
+            <canvas id="chartCategorias" aria-label="Gráfico de gastos por categoria"></canvas>
         </div>
-    </div>
+        <div id="categoria-legenda" class="chart-legend"></div>
+        <div id="categoria-detalhe" class="dashboard-categorias-detalhe" hidden>
+            <h3 id="categoria-detalhe-titulo"></h3>
+            <div id="categoria-detalhe-corpo"></div>
+        </div>
+        <p id="categoria-detalhe-hint" class="hint">Toque em uma fatia para ver os lançamentos.</p>
+        {% else %}
+        <p class="empty">Nenhum lançamento do cartão neste mês.</p>
+        {% endif %}
+    </section>
 </div>
-
-<br>
-
-<div class="section-title">GASTOS POR CATEGORIA</div>
-<p style="font-size: 0.92rem; color: #475569; margin: -0.35rem 0 1rem;">
-    Competência {{ "%02d"|format(mes_ref) }}/{{ ano_ref }} — clique em uma fatia para ver os lançamentos.
-</p>
-<div class="dashboard-categorias-card">
-    {% if gastos_categoria.categorias %}
-    <div class="dashboard-categorias-chart-wrap">
-        <canvas id="chartCategorias" aria-label="Gráfico de gastos por categoria"></canvas>
-    </div>
-    <div id="categoria-detalhe" class="dashboard-categorias-detalhe" hidden>
-        <h5 id="categoria-detalhe-titulo" style="margin: 0 0 0.75rem 0; color: #2d3748;"></h5>
-        <div class="table table-blue dashboard-categorias-detalhe-table">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Descrição</th>
-                        <th class="dashboard-categorias-col-valor">Valor</th>
-                    </tr>
-                </thead>
-                <tbody id="categoria-detalhe-corpo"></tbody>
-            </table>
-        </div>
-    </div>
-    <p id="categoria-detalhe-hint" class="dashboard-categorias-hint">Clique em uma fatia do gráfico para listar os gastos da categoria.</p>
-    {% else %}
-    <p style="color: #64748b; margin: 0;">Nenhum lançamento do cartão nesta competência.</p>
-    {% endif %}
-</div>
-
-<br>
-
-<div class="section-title">LIMITE E STATUS</div>
-<div class="row">
-    <div class="col-4">
-        <div class="metric-container metric-resultado">
-            <div class="card-title">Limite total</div>
-            <div class="card-value" style="color: #16a34a;">R$ {{ "{:,.2f}".format(limite_total) }}</div>
-        </div>
-    </div>
-    <div class="col-4">
-        <div class="metric-container metric-resultado">
-            <div class="card-title">Limite disponível</div>
-            <div class="card-value" style="color: {% if limite_disponivel >= 0 %}#16a34a{% else %}#dc2626{% endif %};">
-                R$ {{ "{:,.2f}".format(limite_disponivel) }}
-            </div>
-        </div>
-    </div>
-    <div class="col-4">
-        <div class="metric-container metric-resultado">
-            <div class="card-title">Utilização do limite</div>
-            <div class="card-value" style="color: #2d3748;">{{ "{:,.1f}".format(percentual_utilizado) }}%</div>
-        </div>
-    </div>
-</div>
-
 {% endblock %}
 
 {% block extra_scripts %}
@@ -131,102 +81,68 @@
     const dados = {{ gastos_categoria | tojson }};
     const categorias = dados.categorias || [];
     const cores = [
-        "#1e3a8a", "#4facfe", "#16a34a", "#ff6a00", "#dc2626",
-        "#9333ea", "#0891b2", "#ca8a04", "#64748b", "#db2777",
-        "#0d9488", "#7c3aed", "#ea580c", "#2563eb", "#059669"
+        "#0058a8", "#f57c0a", "#7d12c4", "#127a58", "#ea1f63",
+        "#2f9be0", "#d9a414", "#0d9488", "#cf2e22", "#8b7355",
+        "#a855f7", "#64748b", "#65a30d", "#1e3a8a", "#f472b6"
     ];
 
     const canvas = document.getElementById("chartCategorias");
-    const chartWrap = canvas ? canvas.closest(".dashboard-categorias-chart-wrap") : null;
     const detalhe = document.getElementById("categoria-detalhe");
     const hint = document.getElementById("categoria-detalhe-hint");
     const titulo = document.getElementById("categoria-detalhe-titulo");
     const corpo = document.getElementById("categoria-detalhe-corpo");
     if (!canvas || !categorias.length) return;
 
-    const fmtMoeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+    const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+    const raiz = document.documentElement;
+    const fmtMoeda = {
+        format: function (valor) {
+            return raiz.classList.contains("hide-values") ? "R$ ▪▪▪▪" : moeda.format(valor);
+        }
+    };
+    const corTema = function (nome) { return getComputedStyle(raiz).getPropertyValue(nome).trim(); };
+    let categoriaAberta = null;
     const fmtPct = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
-    function estimarLinhasLegenda(n, largura, posicao) {
-        if (posicao === "right") {
-            return n;
-        }
-        const porLinha = Math.max(1, Math.floor(largura / 150));
-        return Math.ceil(n / porLinha);
-    }
-
-    function layoutGrafico() {
-        const w = window.innerWidth;
-        const n = categorias.length;
-        const wrapWidth = chartWrap ? chartWrap.clientWidth : 320;
-
-        if (w <= 834) {
-            const posicao = "bottom";
-            const linhas = estimarLinhasLegenda(n, wrapWidth, posicao);
-            return {
-                legendPosition: posicao,
-                height: Math.min(wrapWidth, 220) + linhas * 24 + 32,
-                labels: { boxWidth: 10, padding: 8, font: { size: 11 } },
-            };
-        }
-        if (w <= 1194) {
-            if (n > 5) {
-                const posicao = "right";
-                return {
-                    legendPosition: posicao,
-                    height: Math.max(280, Math.min(440, n * 22 + 72)),
-                    labels: { boxWidth: 12, padding: 8, font: { size: 11 } },
-                };
-            }
-            const posicao = "bottom";
-            const linhas = estimarLinhasLegenda(n, wrapWidth, posicao);
-            return {
-                legendPosition: posicao,
-                height: Math.min(wrapWidth, 250) + linhas * 24 + 28,
-                labels: { boxWidth: 12, padding: 10, font: { size: 12 } },
-            };
-        }
-        const posicao = "bottom";
-        const linhas = estimarLinhasLegenda(n, wrapWidth, posicao);
-        return {
-            legendPosition: posicao,
-            height: Math.min(wrapWidth, 280) + linhas * 24 + 28,
-            labels: { boxWidth: 14, padding: 12, font: { size: 12 } },
-        };
-    }
-
-    function aplicarAlturaGrafico(layout) {
-        if (chartWrap) {
-            chartWrap.style.height = layout.height + "px";
-        }
-    }
 
     function mostrarCategoria(indice) {
         const cat = categorias[indice];
         if (!cat) return;
+        const jaAberta = categoriaAberta === indice;
+        categoriaAberta = indice;
         titulo.textContent = cat.nome + " — " + fmtPct.format(cat.percentual) + "% — " + fmtMoeda.format(cat.valor);
         corpo.innerHTML = "";
         (cat.itens || []).forEach(function (item) {
-            const tr = document.createElement("tr");
-            const tdDesc = document.createElement("td");
-            tdDesc.textContent = item.descricao;
-            const tdValor = document.createElement("td");
-            tdValor.className = "dashboard-categorias-col-valor";
-            tdValor.textContent = fmtMoeda.format(item.valor);
-            tr.appendChild(tdDesc);
-            tr.appendChild(tdValor);
-            corpo.appendChild(tr);
+            const linha = document.createElement("div");
+            linha.className = "link-row";
+            const desc = document.createElement("span");
+            desc.className = "grow";
+            desc.textContent = item.descricao;
+            const valor = document.createElement("strong");
+            valor.className = "money";
+            valor.textContent = fmtMoeda.format(item.valor);
+            linha.appendChild(desc);
+            linha.appendChild(valor);
+            corpo.appendChild(linha);
         });
         detalhe.hidden = false;
         if (hint) hint.style.display = "none";
-        detalhe.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        if (!jaAberta) detalhe.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
-    let layoutAtual = layoutGrafico();
-    aplicarAlturaGrafico(layoutAtual);
+    const legenda = document.getElementById("categoria-legenda");
+    categorias.forEach(function (cat, i) {
+        const botao = document.createElement("button");
+        botao.type = "button";
+        const cor = document.createElement("i");
+        cor.className = "dot";
+        cor.style.background = cores[i % cores.length];
+        botao.append(cor, cat.nome + " (" + fmtPct.format(cat.percentual) + "%)");
+        botao.addEventListener("click", function () { mostrarCategoria(i); });
+        legenda.appendChild(botao);
+    });
 
     const chart = new Chart(canvas, {
-        type: "pie",
+        type: "doughnut",
         data: {
             labels: categorias.map(function (c) {
                 return c.nome + " (" + fmtPct.format(c.percentual) + "%)";
@@ -235,12 +151,13 @@
                 data: categorias.map(function (c) { return c.valor; }),
                 backgroundColor: categorias.map(function (_, i) { return cores[i % cores.length]; }),
                 borderWidth: 2,
-                borderColor: "#ffffff"
+                borderColor: corTema("--surface")
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            cutout: "62%",
             onClick: function (_evt, elements) {
                 if (!elements.length) return;
                 mostrarCategoria(elements[0].index);
@@ -249,15 +166,7 @@
                 padding: { top: 4, bottom: 8, left: 4, right: 4 }
             },
             plugins: {
-                legend: {
-                    position: layoutAtual.legendPosition,
-                    onClick: function (_evt, legendItem) {
-                        if (legendItem && legendItem.index !== undefined) {
-                            mostrarCategoria(legendItem.index);
-                        }
-                    },
-                    labels: layoutAtual.labels
-                },
+                legend: { display: false },
                 tooltip: {
                     callbacks: {
                         label: function (ctx) {
@@ -270,19 +179,21 @@
         }
     });
 
-    window.addEventListener("resize", function () {
-        const novoLayout = layoutGrafico();
-        if (novoLayout.legendPosition !== layoutAtual.legendPosition) {
-            chart.options.plugins.legend.position = novoLayout.legendPosition;
-        }
-        chart.options.plugins.legend.labels = novoLayout.labels;
-        layoutAtual = novoLayout;
-        aplicarAlturaGrafico(layoutAtual);
-        chart.resize();
+    // Tema ou ocultação de valores mudou: redesenha com as cores e textos atuais.
+    document.addEventListener("fm:prefs", function () {
+        chart.data.datasets[0].borderColor = corTema("--surface");
+        chart.update("none");
+        if (categoriaAberta !== null) mostrarCategoria(categoriaAberta);
     });
 
     canvas.style.cursor = "pointer";
 })();
 </script>
 {% endif %}
+<script>
+(function () {
+    const hora = new Date().getHours();
+    document.getElementById("saudacao").textContent = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
+})();
+</script>
 {% endblock %}

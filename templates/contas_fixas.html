@@ -1,9 +1,7 @@
 {% extends "base.html" %}
+{% import 'includes/ui.html' as ui with context %}
 
 {% block title %}Contas Fixas - Fechou Mês{% endblock %}
-
-{% block content %}
-<h1 style="color: #2d3748; margin-bottom: 1.5rem;">Contas Fixas</h1>
 
 {% macro contas_retorno() %}
 <input type="hidden" name="ret_mes" value="{{ mes }}">
@@ -14,298 +12,190 @@
 {% endif %}
 {% endmacro %}
 
-<!-- Filtro -->
-<form method="GET" class="contas-filter">
-    <div class="row form-row">
-        <div class="col-2">
-            <div class="form-group">
-                <label>Mês</label>
-                <select name="mes">
-                    {% set meses = ["", "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"] %}
-                    {% for m in range(1, 13) %}
-                        <option value="{{ m }}" {% if m == mes %}selected{% endif %}>{{ "%02d"|format(m) }} - {{ meses[m] }}</option>
-                    {% endfor %}
-                </select>
+{% macro select_categoria_conta(atual=None) %}
+{% set opcoes = ['Estudos', 'Energia', 'Gás', 'Telefone', 'Internet', 'Aluguel', 'Lojas', 'Lazer', 'Outro'] %}
+<select name="categoria">
+    <option value="">(Selecione)</option>
+    {% if atual and atual not in opcoes %}<option value="{{ atual }}" selected>{{ atual }}</option>{% endif %}
+    {% for opcao in opcoes %}
+    <option value="{{ opcao }}" {% if opcao == atual %}selected{% endif %}>{{ opcao }}</option>
+    {% endfor %}
+</select>
+{% endmacro %}
+
+{% macro form_status(c, classe, rotulo, icone=None) %}
+<form method="POST">
+    {{ contas_retorno() }}
+    <input type="hidden" name="action" value="{{ 'marcar_pago' if c.status == 'Pendente' else 'desfazer_pago' }}">
+    <input type="hidden" name="conta_id" value="{{ c.id }}">
+    <button type="submit" class="{{ classe }}" {% if icone %}aria-label="{{ rotulo }} {{ c.nome }}" title="{{ rotulo }}"{% endif %}>{% if icone %}{{ ui.icon(icone) }}{% else %}{{ rotulo }}{% endif %}</button>
+</form>
+{% endmacro %}
+
+{% block content %}
+{% set pagas = contas|rejectattr('status', 'equalto', 'Pendente')|list|length %}
+{% set pct = (totais['total_pago'] / totais['total'] * 100) if totais['total'] else 0 %}
+<h1 class="sr-only">Contas fixas</h1>
+<section class="panel" data-filter>
+    <div class="panel-head">
+        <h2>Contas do mês</h2>
+        <button type="button" class="chip" data-toggle="modal" data-target="#nova-conta">{{ ui.icon('plus') }} Nova</button>
+    </div>
+
+    {{ ui.month_nav('contas_fixas', mes, ano, {'sort_by': sort_by, 'sort_dir': sort_dir} if sort_by else {}, atual=(mes, ano) == (hoje_mes, hoje_ano)) }}
+
+    <div class="caption">Total do mês</div>
+    <div class="big neg">{{ ui.brl(totais['total']) }}</div>
+    <div class="bar"><span style="width: {{ [[pct, 0]|max, 100]|min }}%"></span></div>
+    <div class="legend">
+        <span><i class="dot green"></i> Já pago <strong class="pos">{{ ui.brl(totais['total_pago']) }}</strong></span>
+        <span><i class="dot red"></i> Falta pagar <strong class="neg">{{ ui.brl(totais['total_pendente']) }}</strong></span>
+    </div>
+
+    {% if contas %}
+    <hr class="divider">
+    <div class="tools">
+        <div class="search">{{ ui.icon('search') }}<input type="search" data-filter-text placeholder="Buscar conta…" aria-label="Buscar conta"></div>
+        <button type="button" class="chip" data-filter-pending aria-pressed="false">Só pendentes</button>
+        <a class="chip {% if sort_by == 'pessoa' %}on{% endif %}" title="Ordenar por pessoa" href="{{ url_for('contas_fixas', mes=mes, ano=ano, sort_by='pessoa', sort_dir='desc' if sort_by == 'pessoa' and sort_dir == 'asc' else 'asc') }}">Pessoa {% if sort_by == 'pessoa' and sort_dir == 'desc' %}↓{% else %}↑{% endif %}</a>
+    </div>
+
+    <div class="group-head">{{ ui.icon('repeat') }}<h3>Fixas</h3><strong class="neg">{{ ui.brl(totais['total']) }}</strong></div>
+    <div class="group-sub">{{ pagas }} {{ 'paga' if pagas == 1 else 'pagas' }} · {{ contas|length - pagas }} a pagar</div>
+
+    {% for c in contas %}
+    {% set pendente = c.status == 'Pendente' %}
+    <article class="item {% if not pendente %}done{% endif %}" id="conta-{{ c.id }}" data-pending="{{ 1 if pendente else 0 }}" data-search="{{ c.nome }} {{ c.categoria or '' }} {{ c.desconto_pessoa_nome or '' }}">
+        <div class="item-main">
+            {{ form_status(c, 'check' if pendente else 'check on', 'Marcar como paga' if pendente else 'Desfazer pagamento', 'check') }}
+            <div class="item-body">
+                <div class="item-title">{{ c.nome }}
+                    <button type="button" class="edit-btn" data-toggle="collapse" data-target="#editar-conta-{{ c.id }}" aria-expanded="false" aria-controls="editar-conta-{{ c.id }}" aria-label="Editar {{ c.nome }}">{{ ui.icon('pencil') }}</button>
+                </div>
+                <div class="item-meta">
+                    {{ c.categoria or 'Sem categoria' }}
+                    {%- if c.vencimento_data %} · vence {{ c.vencimento_data[8:10] }}/{{ c.vencimento_data[5:7] }}{% elif c.vencimento_dia %} · dia {{ c.vencimento_dia }}{% endif %}
+                    {%- if c.data_fim %} · até {{ c.data_fim[5:7] }}/{{ c.data_fim[:4] }}{% endif %}
+                </div>
+                <div class="item-tags">
+                    <span class="badge-soft {{ 'red' if pendente else 'green' }}">{{ 'Pendente' if pendente else 'Paga' }}</span>
+                    {% if c.desconto_pessoa_nome %}<span class="badge-soft blue">{{ c.desconto_pessoa_nome }}</span>{% endif %}
+                </div>
+            </div>
+            <div class="item-side">
+                <span class="item-value">{{ ui.brl(c.valor_padrao) }}</span>
+                {{ form_status(c, 'text-btn', 'Pagar' if pendente else 'Desfazer') }}
             </div>
         </div>
-        <div class="col-2">
-            <div class="form-group">
-                <label>Ano</label>
-                <input type="number" name="ano" value="{{ ano }}" min="2000" max="2100">
+        <div class="collapse" id="editar-conta-{{ c.id }}">
+            <div class="edit-panel">
+                <form method="POST">
+                    {{ contas_retorno() }}
+                    <input type="hidden" name="action" value="editar_conta">
+                    <input type="hidden" name="conta_id" value="{{ c.id }}">
+                    <div class="fgrid">
+        <div class="form-group full">
+            <label>Nome</label>
+            <input type="text" name="nome" value="{{ c.nome }}" required>
+        </div>
+        <div class="form-group">
+            <label>Valor (R$)</label>
+            <input type="text" class="money-input" inputmode="numeric" autocomplete="off" name="valor" placeholder="Opcional" value="{{ '%.2f'|format(c.valor_padrao) if c.valor_padrao is not none else '' }}">
+        </div>
+        <div class="form-group">
+            <label>Categoria</label>
+            {{ select_categoria_conta(c.categoria) }}
+        </div>
+        <div class="form-group">
+            <label>Vencimento (opcional)</label>
+            <input type="date" name="vencimento_data" value="{{ c.vencimento_data or '' }}">
+        </div>
+        <div class="form-group">
+            <label>Data fim (opcional)</label>
+            <input type="date" name="data_fim" value="{{ c.data_fim or '' }}">
+        </div>
+        <div class="form-group">
+            <label>Competência (mês)</label>
+            {{ ui.select_mes('mes_competencia', c.mes_referencia) }}
+        </div>
+        <div class="form-group">
+            <label>Competência (ano)</label>
+            <input type="number" name="ano_competencia" value="{{ c.ano_referencia }}" min="2000" max="2100" required>
+        </div>
+        <div class="form-group full">
+            <label>Pessoa</label>
+            <select name="desconto_pessoa_nome">
+                <option value="">(Sem pessoa)</option>
+                {% for nome_pessoa in nomes_pessoas %}
+                <option value="{{ nome_pessoa }}" {% if c.desconto_pessoa_nome == nome_pessoa %}selected{% endif %}>{{ nome_pessoa }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary full">Salvar</button>
+                    </div>
+                </form>
+                <form method="POST">
+                    {{ contas_retorno() }}
+                    <input type="hidden" name="action" value="excluir_conta">
+                    <input type="hidden" name="conta_id" value="{{ c.id }}">
+                    <button type="submit" class="text-btn danger">Excluir conta</button>
+                </form>
             </div>
         </div>
-        <div class="col-2 form-action-col">
-            <button type="submit" class="btn btn-primary">Filtrar</button>
+    </article>
+    {% endfor %}
+    <p class="empty" data-filter-empty hidden>Nada encontrado com esse filtro.</p>
+    {% else %}
+    <p class="empty">Nenhuma conta cadastrada para este mês.</p>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block modals %}
+{% call ui.modal('nova-conta', 'Nova conta fixa') %}
+<form method="POST">
+    {{ contas_retorno() }}
+    <input type="hidden" name="action" value="nova_conta">
+    <div class="fgrid">
+        <div class="form-group full">
+            <label>Nome</label>
+            <input type="text" name="nome" required>
         </div>
+        <div class="form-group">
+            <label>Valor (R$)</label>
+            <input type="text" class="money-input" inputmode="numeric" autocomplete="off" name="valor" placeholder="Opcional">
+        </div>
+        <div class="form-group">
+            <label>Categoria</label>
+            {{ select_categoria_conta() }}
+        </div>
+        <div class="form-group">
+            <label>Vencimento (opcional)</label>
+            <input type="date" name="vencimento_data">
+        </div>
+        <div class="form-group">
+            <label>Data fim (opcional)</label>
+            <input type="date" name="data_fim">
+        </div>
+        <div class="form-group">
+            <label>Competência (mês)</label>
+            {{ ui.select_mes('mes_competencia', mes) }}
+        </div>
+        <div class="form-group">
+            <label>Competência (ano)</label>
+            <input type="number" name="ano_competencia" value="{{ ano }}" min="2000" max="2100" required>
+        </div>
+        <div class="form-group full">
+            <label>Pessoa</label>
+            <select name="desconto_pessoa_nome">
+                <option value="">(Sem pessoa)</option>
+                {% for nome_pessoa in nomes_pessoas %}
+                <option value="{{ nome_pessoa }}">{{ nome_pessoa }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary full">Cadastrar conta</button>
     </div>
 </form>
-
-<div class="contas-content">
-    <!-- Nova conta -->
-    <section class="contas-section contas-section-new">
-        <div class="section-title">Nova conta fixa</div>
-        <form method="POST">
-            {{ contas_retorno() }}
-            <input type="hidden" name="action" value="nova_conta">
-            <div class="row form-row">
-                <div class="col-3">
-                    <div class="form-group">
-                        <label>Nome</label>
-                        <input type="text" name="nome" required>
-                    </div>
-                </div>
-                <div class="col-2">
-                    <div class="form-group">
-                        <label>Categoria</label>
-                        <select name="categoria">
-                            <option value="">(Selecione)</option>
-                            <option value="Estudos">Estudos</option>
-                            <option value="Energia">Energia</option>
-                            <option value="Gás">Gás</option>
-                            <option value="Telefone">Telefone</option>
-                            <option value="Internet">Internet</option>
-                            <option value="Aluguel">Aluguel</option>
-                            <option value="Lojas">Lojas</option>
-                            <option value="Lazer">Lazer</option>
-                            <option value="Outro">Outro</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="col-2">
-                    <div class="form-group">
-                        <label>Valor (R$)</label>
-                        <input type="text" class="money-input" inputmode="numeric" autocomplete="off" name="valor" placeholder="Opcional">
-                    </div>
-                </div>
-                <div class="col-2">
-                    <div class="form-group">
-                        <label>Vencimento (opcional)</label>
-                        <input type="date" name="vencimento_data">
-                    </div>
-                </div>
-                <div class="col-2">
-                    <div class="form-group">
-                        <label>Data fim (opcional)</label>
-                        <input type="date" name="data_fim">
-                    </div>
-                </div>
-                <div class="col-2">
-                    <div class="form-group">
-                        <label>Competência</label>
-                        <select name="mes_competencia">
-                            {% for m in range(1, 13) %}
-                                <option value="{{ m }}" {% if m == mes %}selected{% endif %}>{{ "%02d"|format(m) }} - {{ meses[m] }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                </div>
-                <div class="col-2">
-                    <div class="form-group">
-                        <label>Ano competência</label>
-                        <input type="number" name="ano_competencia" value="{{ ano }}" min="2000" max="2100">
-                    </div>
-                </div>
-            </div>
-            <div class="row form-row">
-                <div class="col-3">
-                    <div class="form-group">
-                        <label>Pessoa</label>
-                        <select name="desconto_pessoa_nome">
-                            <option value="">(Sem pessoa)</option>
-                            {% for nome_pessoa in nomes_pessoas %}
-                            <option value="{{ nome_pessoa }}">{{ nome_pessoa }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                </div>
-                <div class="col-3 form-action-col">
-                    <div class="form-group">
-                        <label>&nbsp;</label>
-                        <button type="submit" class="btn btn-primary">Cadastrar conta</button>
-                    </div>
-                </div>
-            </div>
-        </form>
-    </section>
-
-    <div class="contas-section-divider"></div>
-
-    <!-- Contas do Mês -->
-    <section class="contas-section contas-section-list">
-    <div class="section-title">Contas do mês</div>
-{% if contas %}
-<div class="table table-blue">
-    <table>
-        <thead>
-            <tr>
-                <th>Nome</th>
-                <th>Categoria</th>
-                <th>Valor</th>
-                <th>Vencimento</th>
-                <th>Competência</th>
-                <th>
-                    {% set pessoa_sort_dir = 'desc' if sort_by == 'pessoa' and sort_dir == 'asc' else 'asc' %}
-                    <a href="{{ url_for('contas_fixas', mes=mes, ano=ano, sort_by='pessoa', sort_dir=pessoa_sort_dir) }}" style="color: inherit; text-decoration: none;">
-                        Pessoa{% if sort_by == 'pessoa' %} ^{% endif %}
-                    </a>
-                </th>
-                <th>Data fim</th>
-                <th>Status</th>
-                <th>Ações</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for c in contas %}
-            <tr>
-                <td>{{ c.nome }}</td>
-                <td>{{ c.categoria or '-' }}</td>
-                <td>R$ {{ "{:,.2f}".format(c.valor_padrao or 0) }}</td>
-                <td>{{ c.vencimento_data or (c.vencimento_dia if c.vencimento_dia else '-') }}</td>
-                <td>{{ "%02d"|format(c.mes_referencia) }}/{{ c.ano_referencia }}</td>
-                <td>
-                    {% if c.desconto_pessoa_nome %}
-                        {{ c.desconto_pessoa_nome }}
-                    {% else %}
-                        -
-                    {% endif %}
-                </td>
-                <td>{{ c.data_fim or '-' }}</td>
-                <td style="color: {% if c.status == 'Pago' %}green{% else %}red{% endif %};">
-                    {{ c.status }}
-                </td>
-                <td class="contas-acoes-cell">
-                    <button
-                        type="button"
-                        class="btn btn-warning btn-sm contas-acao-btn"
-                        data-toggle="collapse"
-                        data-target="#editar-conta-{{ c.id }}"
-                        aria-expanded="false"
-                        aria-controls="editar-conta-{{ c.id }}"
-                        title="Editar">
-                        &#9998;
-                    </button>
-                    <form method="POST" class="contas-acao-form">
-                        {{ contas_retorno() }}
-                        <input type="hidden" name="action" value="excluir_conta">
-                        <input type="hidden" name="conta_id" value="{{ c.id }}">
-                        <button type="submit" class="btn btn-danger btn-sm contas-acao-btn" title="Excluir">&#128465;</button>
-                    </form>
-                    {% if c.status == 'Pendente' %}
-                    <form method="POST" class="contas-acao-form">
-                        {{ contas_retorno() }}
-                        <input type="hidden" name="action" value="marcar_pago"> 
-                        <input type="hidden" name="conta_id" value="{{ c.id }}">
-                        <button type="submit" class="btn btn-success btn-sm contas-acao-btn" title="Marcar como pago">&#10003;</button>
-                    </form>
-                    {% else %}
-                    <form method="POST" class="contas-acao-form">
-                        {{ contas_retorno() }}
-                        <input type="hidden" name="action" value="desfazer_pago">
-                        <input type="hidden" name="conta_id" value="{{ c.id }}">
-                        <button type="submit" class="btn btn-warning btn-sm contas-acao-btn" title="Desfazer pagamento">&#8634;</button>
-                    </form>
-                    {% endif %}
-                </td>
-            </tr>
-            <tr class="collapse" id="editar-conta-{{ c.id }}">
-                <td colspan="9">
-                    <form method="POST">
-                        {{ contas_retorno() }}
-                        <input type="hidden" name="action" value="editar_conta">
-                        <input type="hidden" name="conta_id" value="{{ c.id }}">
-                        <div class="row form-row">
-                            <div class="col-3">
-                                <div class="form-group">
-                                    <label>Nome</label>
-                                    <input type="text" name="nome" value="{{ c.nome }}" required>
-                                </div>
-                            </div>
-                            <div class="col-2">
-                                <div class="form-group">
-                                    <label>Categoria</label>
-                                    <select name="categoria">
-                                        <option value="" {% if not c.categoria %}selected{% endif %}>(Selecione)</option>
-                                        <option value="Estudos" {% if c.categoria == 'Estudos' %}selected{% endif %}>Estudos</option>
-                                        <option value="Energia" {% if c.categoria == 'Energia' %}selected{% endif %}>Energia</option>
-                                        <option value="Gás" {% if c.categoria == 'Gás' %}selected{% endif %}>Gás</option>
-                                        <option value="Telefone" {% if c.categoria == 'Telefone' %}selected{% endif %}>Telefone</option>
-                                        <option value="Internet" {% if c.categoria == 'Internet' %}selected{% endif %}>Internet</option>
-                                        <option value="Aluguel" {% if c.categoria == 'Aluguel' %}selected{% endif %}>Aluguel</option>
-                                        <option value="Lojas" {% if c.categoria == 'Lojas' %}selected{% endif %}>Lojas</option>
-                                        <option value="Lazer" {% if c.categoria == 'Lazer' %}selected{% endif %}>Lazer</option>
-                                        <option value="Outro" {% if c.categoria == 'Outro' %}selected{% endif %}>Outro</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="col-2">
-                                <div class="form-group">
-                                    <label>Valor (R$)</label>
-                                    <input type="text" class="money-input" inputmode="numeric" autocomplete="off" name="valor" value="{{ '%.2f'|format(c.valor_padrao) if c.valor_padrao is not none else '' }}">
-                                </div>
-                            </div>
-                            <div class="col-2">
-                                <div class="form-group">
-                                    <label>Vencimento</label>
-                                    <input type="date" name="vencimento_data" value="{{ c.vencimento_data or '' }}">
-                                </div>
-                            </div>
-                            <div class="col-2">
-                                <div class="form-group">
-                                    <label>Data fim</label>
-                                    <input type="date" name="data_fim" value="{{ c.data_fim or '' }}">
-                                </div>
-                            </div>
-                            <div class="col-2">
-                                <div class="form-group">
-                                    <label>Competência</label>
-                                    <select name="mes_competencia">
-                                        {% for m in range(1, 13) %}
-                                        <option value="{{ m }}" {% if c.mes_referencia == m %}selected{% endif %}>{{ "%02d"|format(m) }} - {{ meses[m] }}</option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="col-2">
-                                <div class="form-group">
-                                    <label>Ano competência</label>
-                                    <input type="number" name="ano_competencia" value="{{ c.ano_referencia }}" min="2000" max="2100">
-                                </div>
-                            </div>
-                        </div>
-                        <div class="row form-row">
-                            <div class="col-2">
-                                <div class="form-group">
-                                    <label>Pessoa</label>
-                                    <select name="desconto_pessoa_nome">
-                                        <option value="" {% if not c.desconto_pessoa_nome %}selected{% endif %}>(Sem pessoa)</option>
-                                        {% for nome_pessoa in nomes_pessoas %}
-                                        <option value="{{ nome_pessoa }}" {% if c.desconto_pessoa_nome == nome_pessoa %}selected{% endif %}>{{ nome_pessoa }}</option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="col-2">
-                                <div class="form-group">
-                                    <label>&nbsp;</label>
-                                    <button type="submit" class="btn btn-primary btn-sm">Salvar</button>
-                                </div>
-                            </div>
-                        </div>
-                    </form>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-<div style="margin-top: 1rem;">
-    <strong>Total: R$ {{ "{:,.2f}".format(totais['total']) }}</strong><br>
-    <small>Pendente: R$ {{ "{:,.2f}".format(totais['total_pendente']) }} | Pago: R$ {{ "{:,.2f}".format(totais['total_pago']) }}</small>
-</div>
-{% else %}
-<p>Nenhuma conta cadastrada para este mês.</p>
-{% endif %}
-    </section>
-</div>
-
+{% endcall %}
 {% endblock %}

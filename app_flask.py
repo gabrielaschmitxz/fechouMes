@@ -52,8 +52,8 @@ def web_manifest():
         "scope": "/",
         "display": "standalone",
         "orientation": "any",
-        "background_color": "#0f1a33",
-        "theme_color": "#0f1a33",
+        "background_color": "#f7f2e9",
+        "theme_color": "#f7f2e9",
         "lang": "pt-BR",
         "icons": [
             {
@@ -104,6 +104,13 @@ _MESES_NOMES = [
     "Novembro",
     "Dezembro",
 ]
+
+
+@app.context_processor
+def _contexto_layout():
+    """Dados usados pelo layout em todas as telas."""
+    hoje_mes, hoje_ano = _mes_ano_atual()
+    return {"meses_nomes": _MESES_NOMES, "hoje_mes": hoje_mes, "hoje_ano": hoje_ano}
 
 
 def _normalizar_competencia(mes_raw, ano_raw, mes_padrao: int, ano_padrao: int):
@@ -336,6 +343,7 @@ def dashboard():
         anos_competencia=anos_competencia,
         mes_ref=mes_ref,
         ano_ref=ano_ref,
+        exibindo_fatura_aberta=(mes_ref, ano_ref) == (mes_aberto, ano_aberto),
         gastos_categoria=gastos_categoria,
     )
 

@@ -1,0 +1,89 @@
+{# Componentes visuais compartilhados. Importar com "with context". #}
+
+{% macro icon(name) -%}
+<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{%- if name == 'plus' %}<path d="M12 5v14M5 12h14"/>
+{%- elif name == 'left' %}<path d="m15 18-6-6 6-6"/>
+{%- elif name == 'right' %}<path d="m9 18 6-6-6-6"/>
+{%- elif name == 'check' %}<path d="m5 12.5 4.5 4.5L19 7.5"/>
+{%- elif name == 'pencil' %}<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.500 19z"/>
+{%- elif name == 'moon' %}<path d="M20.500 14.500A8.500 8.500 0 1 1 9.500 3.500a7 7 0 0 0 11 11z"/>
+{%- elif name == 'sun' %}<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600 19 19M5 19l1.400-1.400M17.600 6.400 19 5"/>
+{%- elif name == 'eye' %}<path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
+{%- elif name == 'eye-off' %}<path d="M10 5.200A10 10 0 0 1 12 5c6.500 0 10 7 10 7a17 17 0 0 1-3 3.800M6.500 6.600A17 17 0 0 0 2 12s3.500 7 10 7a10 10 0 0 0 5.300-1.500M10 10a3 3 0 0 0 4.200 4.200M3 3l18 18"/>
+{%- elif name == 'logout' %}<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
+{%- elif name == 'calendar' %}<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>
+{%- elif name == 'search' %}<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>
+{%- elif name == 'repeat' %}<path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/>
+{%- elif name == 'card' %}<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/>
+{%- elif name == 'list' %}<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+{%- elif name == 'gear' %}<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>
+{%- elif name == 'star' %}<path d="m12 3 2.700 5.600 6.100.800-4.500 4.200 1.200 6.100L12 16.800l-5.500 2.900 1.200-6.100L3.200 9.400l6.100-.800z"/>
+{%- elif name == 'user' %}<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>
+{%- elif name == 'tag' %}<path d="M3 11V4a1 1 0 0 1 1-1h7l10 10-8 8z"/><path d="M7.500 7.500h.01"/>
+{%- elif name == 'close' %}<path d="M6 6l12 12M18 6 6 18"/>
+{%- endif -%}
+</svg>
+{%- endmacro %}
+
+{% macro brl(valor) -%}
+<span class="money">R$ <span class="money-v">{{ "{:,.2f}".format(valor or 0)|replace(",", "_")|replace(".", ",")|replace("_", ".") }}</span></span>
+{%- endmacro %}
+
+{% macro month_nav(endpoint, mes, ano, extra={}, mes_nome='mes', ano_nome='ano', atual=False, atual_texto='atual') %}
+{% set ant_mes = 12 if mes == 1 else mes - 1 %}
+{% set ant_ano = ano - 1 if mes == 1 else ano %}
+{% set prox_mes = 1 if mes == 12 else mes + 1 %}
+{% set prox_ano = ano + 1 if mes == 12 else ano %}
+<div class="month-nav">
+    <a class="month-arrow" aria-label="Mês anterior" href="{{ url_for(endpoint, **dict(extra, **{mes_nome: ant_mes, ano_nome: ant_ano})) }}">{{ icon('left') }}</a>
+    <details class="month-pick">
+        <summary aria-label="Escolher mês: {{ meses_nomes[mes] }} de {{ ano }}">
+            {{ icon('calendar') }} {{ meses_nomes[mes] }}/{{ ano }}
+            {% if atual %}<span class="badge-soft green">{{ atual_texto }}</span>{% endif %}
+        </summary>
+        <form method="GET" action="{{ url_for(endpoint) }}" class="month-pop">
+            {% for chave, valor in extra.items() if valor %}
+            <input type="hidden" name="{{ chave }}" value="{{ valor }}">
+            {% endfor %}
+            <div class="fgrid" style="grid-template-columns: 1fr 1fr;">
+                <div class="form-group">
+                    <label>Mês</label>
+                    {{ select_mes(mes_nome, mes) }}
+                </div>
+                <div class="form-group">
+                    <label>Ano</label>
+                    <input type="number" name="{{ ano_nome }}" value="{{ ano }}" min="2000" max="2100" required>
+                </div>
+                <button type="submit" class="btn btn-primary full">Ver mês</button>
+            </div>
+        </form>
+    </details>
+    <a class="month-arrow" aria-label="Próximo mês" href="{{ url_for(endpoint, **dict(extra, **{mes_nome: prox_mes, ano_nome: prox_ano})) }}">{{ icon('right') }}</a>
+</div>
+{% endmacro %}
+
+{% macro select_mes(nome, selecionado) %}
+<select name="{{ nome }}" required>
+    {% for m in range(1, 13) %}
+    <option value="{{ m }}" {% if m == selecionado %}selected{% endif %}>{{ "%02d"|format(m) }} - {{ meses_nomes[m] }}</option>
+    {% endfor %}
+</select>
+{% endmacro %}
+
+{# Uso: {% call modal('id', 'Título') %} ... {% endcall %} #}
+{% macro modal(id, titulo) %}
+<div class="modal fade" id="{{ id }}" tabindex="-1" role="dialog" aria-labelledby="{{ id }}-titulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-body">
+                <div class="panel-head">
+                    <h2 id="{{ id }}-titulo">{{ titulo }}</h2>
+                    <button type="button" class="icon-btn ghost" data-dismiss="modal" aria-label="Fechar">{{ icon('close') }}</button>
+                </div>
+                {{ caller() }}
+            </div>
+        </div>
+    </div>
+</div>
+{% endmacro %}
