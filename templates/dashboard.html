@@ -180,7 +180,12 @@
     });
 
     // Tema ou ocultação de valores mudou: redesenha com as cores e textos atuais.
-    document.addEventListener("fm:prefs", function () {
+    document.addEventListener("fm:prefs", function atualizar() {
+        if (!canvas.isConnected) {          // a pessoa já foi para outra tela
+            document.removeEventListener("fm:prefs", atualizar);
+            chart.destroy();
+            return;
+        }
         chart.data.datasets[0].borderColor = corTema("--surface");
         chart.update("none");
         if (categoriaAberta !== null) mostrarCategoria(categoriaAberta);

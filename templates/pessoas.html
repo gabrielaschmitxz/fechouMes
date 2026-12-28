@@ -12,8 +12,8 @@
 {% endif %}
 {% endmacro %}
 
-{% macro form_pagamento(r, m, conta, classe, rotulo, icone=None) %}
-<form method="POST">
+{% macro form_pagamento(r, m, conta) %}
+<form method="POST" data-optimistic="status">
     {{ pessoas_retorno(r.pessoa.id) }}
     <input type="hidden" name="action" value="{{ 'desfazer_pagamento_item' if conta.pago else 'registrar_pagamento_item' }}">
     <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
@@ -24,7 +24,7 @@
     <input type="hidden" name="mes_item" value="{{ conta.mes_referencia }}">
     <input type="hidden" name="ano_item" value="{{ conta.ano_referencia }}">
     {% endif %}
-    <button type="submit" class="{{ classe }}" {% if icone %}aria-label="{{ rotulo }} {{ conta.descricao }}" title="{{ rotulo }}"{% endif %}>{% if icone %}{{ ui.icon(icone) }}{% else %}{{ rotulo }}{% endif %}</button>
+    <button type="submit" class="text-btn" data-alt-text="{{ 'Receber' if conta.pago else 'Desfazer' }}">{{ 'Desfazer' if conta.pago else 'Receber' }}</button>
 </form>
 {% endmacro %}
 
@@ -79,11 +79,11 @@
                 <div class="muted small-text">pendente</div>
             </div>
             {% endif %}
-            <form method="POST">
+            <form method="POST" data-optimistic="estrela">
                 {{ pessoas_retorno() }}
                 <input type="hidden" name="action" value="toggle_padrao">
                 <input type="hidden" name="pessoa_id" value="{{ r.pessoa.id }}">
-                <button type="submit" class="star-btn {% if r.pessoa.padrao %}on{% endif %}" aria-pressed="{{ 'true' if r.pessoa.padrao else 'false' }}" aria-label="Alternar {{ r.pessoa.nome }} como padrão" title="Alternar padrão">{{ ui.icon('star') }}</button>
+                <button type="submit" class="star-btn {% if r.pessoa.padrao %}on{% endif %}" data-alt-class="star-btn {% if not r.pessoa.padrao %}on{% endif %}" aria-pressed="{{ 'true' if r.pessoa.padrao else 'false' }}" aria-label="Alternar {{ r.pessoa.nome }} como padrão" title="Alternar padrão">{{ ui.icon('star') }}</button>
             </form>
         </div>
         <div class="collapse" id="editForm{{ r.pessoa.id }}">
@@ -146,14 +146,13 @@
             {% for conta in contas_mes %}
             <div class="item {% if conta.pago %}done{% endif %}">
                 <div class="item-main">
-                    {{ form_pagamento(r, m, conta, 'check on' if conta.pago else 'check', 'Desfazer pagamento' if conta.pago else 'Marcar como pago', 'check') }}
                     <div class="item-body">
                         <div class="item-title">{{ conta.descricao }}</div>
-                        <div class="item-tags"><span class="badge-soft {{ 'green' if conta.pago else 'amber' }}">{{ 'Pago' if conta.pago else 'Pendente' }}</span></div>
+                        <div class="item-tags"><span class="badge-soft {{ 'green' if conta.pago else 'amber' }}" data-alt-class="badge-soft {{ 'amber' if conta.pago else 'green' }}" data-alt-text="{{ 'Pendente' if conta.pago else 'Pago' }}">{{ 'Pago' if conta.pago else 'Pendente' }}</span></div>
                     </div>
                     <div class="item-side">
                         <span class="item-value">{{ ui.brl(conta.valor) }}</span>
-                        {{ form_pagamento(r, m, conta, 'text-btn', 'Desfazer' if conta.pago else 'Receber') }}
+                        {{ form_pagamento(r, m, conta) }}
                     </div>
                 </div>
             </div>
