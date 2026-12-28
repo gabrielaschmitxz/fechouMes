@@ -74,8 +74,11 @@
                 </div>
                 <div class="item-meta">
                     {{ c.categoria or 'Sem categoria' }}
-                    {%- if c.vencimento_data %} · vence {{ c.vencimento_data[8:10] }}/{{ c.vencimento_data[5:7] }}{% elif c.vencimento_dia %} · dia {{ c.vencimento_dia }}{% endif %}
-                    {%- if c.data_fim %} · até {{ c.data_fim[5:7] }}/{{ c.data_fim[:4] }}{% endif %}
+                    {#- SQLite devolve a data como texto e o Postgres como date: normaliza para texto. #}
+                    {%- set vencimento = c.vencimento_data|string if c.vencimento_data else '' %}
+                    {%- set fim = c.data_fim|string if c.data_fim else '' %}
+                    {%- if vencimento %} · vence {{ vencimento[8:10] }}/{{ vencimento[5:7] }}{% elif c.vencimento_dia %} · dia {{ c.vencimento_dia }}{% endif %}
+                    {%- if fim %} · até {{ fim[5:7] }}/{{ fim[:4] }}{% endif %}
                 </div>
                 <div class="item-tags">
                     <span class="badge-soft {{ 'red' if pendente else 'green' }}">{{ 'Pendente' if pendente else 'Paga' }}</span>

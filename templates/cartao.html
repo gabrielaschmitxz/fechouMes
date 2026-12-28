@@ -240,7 +240,7 @@
         </div>
 
         <div class="caption">Total do mês</div>
-        <div class="big neg">{{ ui.brl(grupo_lancamentos_ativo.lancamentos|sum(attribute='valor')) }}</div>
+        <div class="big neg">{{ ui.brl(grupo_lancamentos_ativo.lancamentos|map(attribute='valor')|map('float')|sum) }}</div>
 
         <div class="tools">
             <div class="search">{{ ui.icon('search') }}<input type="search" data-filter-text placeholder="Buscar lançamento…" aria-label="Buscar lançamento"></div>
